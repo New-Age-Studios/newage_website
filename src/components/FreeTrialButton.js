@@ -1,6 +1,7 @@
 "use client";
 
 import { useTransition, useState } from "react";
+import { useParams, useRouter } from "next/navigation";
 import { Sparkles } from "lucide-react";
 import { addSubscription } from "@/app/actions/cart";
 import LoginModal from "./LoginModal";
@@ -9,6 +10,9 @@ export default function FreeTrialButton({ packageId, returnPath, trialDays = 7, 
   const [isPending, startTransition] = useTransition();
   const [loginUrl, setLoginUrl] = useState(null);
   const [showLoginModal, setShowLoginModal] = useState(false);
+  const params = useParams();
+  const router = useRouter();
+  const lang = params?.lang || "en";
 
   const handleTrial = () => {
     startTransition(async () => {
@@ -25,8 +29,8 @@ export default function FreeTrialButton({ packageId, returnPath, trialDays = 7, 
           return;
         }
 
-        // If successful without redirecting to auth (e.g. already logged in), go to cart
-        window.location.href = "/cart";
+        window.dispatchEvent(new Event("cart-updated"));
+        router.push(`/${lang}/cart`);
       } catch (err) {
         console.error(err);
       }

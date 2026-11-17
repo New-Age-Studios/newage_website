@@ -8,8 +8,8 @@ function extractMetadataFromMdx(filePath, fallbackTitle, fallbackIcon) {
   try {
     const content = fs.readFileSync(filePath, 'utf8');
     
-    // Look for a title (e.g. # My Title)
-    const titleMatch = content.match(/^#\s+(.+)$/m);
+    // Look for a title (e.g. # My Title or ## My Title)
+    const titleMatch = content.match(/^#{1,2}\s+(.+)$/m);
     if (titleMatch) title = titleMatch[1].trim();
 
     // Look for an icon definition (e.g. <!-- icon: Wrench --> or icon: Wrench in frontmatter)

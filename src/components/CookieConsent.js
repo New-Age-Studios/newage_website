@@ -3,14 +3,15 @@
 import { useState, useEffect } from "react";
 import { X } from "lucide-react";
 
-export default function CookieConsent() {
+export default function CookieConsent({ lang = "en" }) {
   const [show, setShow] = useState(false);
   const [closing, setClosing] = useState(false);
   const [mounted, setMounted] = useState(false);
   const [hoverState, setHoverState] = useState("none"); // "none", "accept", "refuse"
+  const isPt = lang === "pt-br";
 
   useEffect(() => {
-    // Check if user already accepted
+    // Check if user already accepted or declined
     const consent = localStorage.getItem("cookieConsent");
     if (!consent) {
       // Delay slightly for effect so it pops up after loading
@@ -25,10 +26,10 @@ export default function CookieConsent() {
     }
   }, []);
 
-  const handleAccept = () => {
+  const handleConsent = (decision) => {
     setClosing(true);
     setTimeout(() => {
-      localStorage.setItem("cookieConsent", "true");
+      localStorage.setItem("cookieConsent", decision);
       setMounted(false);
     }, 400); // Wait for exit animation
   };
@@ -65,40 +66,45 @@ export default function CookieConsent() {
           <div className="text-2xl absolute transition-all duration-300 transform"
             style={{ 
               transform: hoverState === "accept" ? "translate(15px, 5px) scale(0.8) rotate(20deg)" : 
-                         hoverState === "refuse" ? "translate(20px, 15px) scale(0.6) opacity-50" : "translate(15px, 10px)",
+                         hoverState === "refuse" ? "translate(20px, 15px) scale(0.6)" : "translate(15px, 10px)",
+              opacity: hoverState === "refuse" ? 0.5 : 1,
               filter: hoverState === "accept" ? "brightness(1.2)" : "grayscale(0%)"
             }}>
             🍪
           </div>
         </div>
         <div className="flex-1">
-          <h3 className="text-white font-bold text-lg mb-1">Valorizamos sua privacidade</h3>
+          <h3 className="text-white font-bold text-lg mb-1">
+            {isPt ? "Valorizamos sua privacidade" : "We value your privacy"}
+          </h3>
           <p className="text-sm leading-relaxed mb-4" style={{ color: "rgba(255,255,255,0.55)" }}>
-            Utilizamos cookies para personalizar conteúdos e melhorar a sua experiência. Ao continuar navegando, você concorda com nosso uso.
+            {isPt
+              ? "Utilizamos cookies para personalizar conteúdos e melhorar a sua experiência. Ao continuar navegando, você concorda com nosso uso."
+              : "We use cookies to personalize content and improve your experience. By continuing to browse, you agree to our use of cookies."}
           </p>
           <div className="flex items-center gap-3">
             <button
-              onClick={handleAccept}
+              onClick={() => handleConsent("accepted")}
               onMouseEnter={() => setHoverState("accept")}
               onMouseLeave={() => setHoverState("none")}
               className="flex-1 font-bold py-2.5 rounded-xl text-sm transition-all hover:scale-[1.02] active:scale-[0.98]"
               style={{ background: "#f97316", color: "#fff" }}
             >
-              Aceitar Todos
+              {isPt ? "Aceitar Todos" : "Accept All"}
             </button>
             <button
-              onClick={handleAccept}
+              onClick={() => handleConsent("declined")}
               onMouseEnter={() => setHoverState("refuse")}
               onMouseLeave={() => setHoverState("none")}
               className="px-4 py-2.5 rounded-xl text-sm font-bold transition-all hover:bg-white/10 active:scale-[0.98]"
               style={{ color: "rgba(255,255,255,0.5)", border: "1px solid rgba(255,255,255,0.1)" }}
             >
-              Recusar
+              {isPt ? "Recusar" : "Decline"}
             </button>
           </div>
         </div>
         <button 
-          onClick={handleAccept} 
+          onClick={() => handleConsent("declined")} 
           className="absolute top-4 right-4 transition-colors hover:bg-white/10 rounded-full p-1"
           style={{ color: "rgba(255,255,255,0.3)" }}
         >

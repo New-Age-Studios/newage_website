@@ -2,12 +2,13 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { useSearchParams, useRouter } from "next/navigation";
+import { useSearchParams, useRouter, usePathname } from "next/navigation";
 import { formatCurrency } from "@/lib/currency";
 
-export default function ProductFilter({ products, currencyCode = "USD", rates = {}, dict = {} }) {
+export default function ProductFilter({ products, currencyCode = "USD", rates = {}, dict = {}, lang = "en" }) {
   const searchParams = useSearchParams();
   const router = useRouter();
+  const pathname = usePathname();
   const initialCategory = searchParams.get("category") || "All";
   const [activeCategory, setActiveCategory] = useState(initialCategory);
 
@@ -22,7 +23,8 @@ export default function ProductFilter({ products, currencyCode = "USD", rates = 
 
   const handleCategoryChange = (cat) => {
     setActiveCategory(cat);
-    router.push(cat === "All" ? "/scripts" : `/scripts?category=${encodeURIComponent(cat)}`, { scroll: false });
+    const basePath = pathname || `/${lang}/scripts`;
+    router.push(cat === "All" ? basePath : `${basePath}?category=${encodeURIComponent(cat)}`, { scroll: false });
   };
 
   // Extract unique categories
@@ -47,7 +49,7 @@ export default function ProductFilter({ products, currencyCode = "USD", rates = 
               border: `1px solid ${activeCategory === cat ? "rgba(249,115,22,0.3)" : "rgba(255,255,255,0.05)"}`
             }}
           >
-            {cat}
+            {cat === "All" ? (lang === "pt-br" ? "Todos" : "All") : cat}
           </button>
         ))}
       </div>
@@ -56,7 +58,7 @@ export default function ProductFilter({ products, currencyCode = "USD", rates = 
         {filteredProducts.map((product) => (
           <Link
             key={product.id}
-            href={`/scripts/${product.id}`}
+            href={`/${lang}/scripts/${product.id}`}
             className="group block rounded-2xl overflow-hidden transition-transform duration-200 hover:-translate-y-1"
             style={{ background: "#191919", border: "1px solid rgba(255,255,255,0.07)" }}
           >
@@ -89,7 +91,7 @@ export default function ProductFilter({ products, currencyCode = "USD", rates = 
         ))}
         {filteredProducts.length === 0 && (
           <div className="col-span-full text-center py-20" style={{ color: "rgba(255,255,255,0.3)" }}>
-            No products found in this category.
+            {lang === "pt-br" ? "Nenhum produto encontrado nesta categoria." : "No products found in this category."}
           </div>
         )}
       </div>

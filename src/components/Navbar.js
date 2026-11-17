@@ -50,9 +50,11 @@ export default function Navbar({ lang = "en", dict = {} }) {
       }
     };
     document.addEventListener("mousedown", handleClickOutside);
+    window.addEventListener("cart-updated", refreshBasket);
 
     return () => {
       document.removeEventListener("mousedown", handleClickOutside);
+      window.removeEventListener("cart-updated", refreshBasket);
     };
   }, []);
 
@@ -81,7 +83,7 @@ export default function Navbar({ lang = "en", dict = {} }) {
     <>
       <nav
         style={{ fontFamily: "'Inter', sans-serif" }}
-        className={`absolute top-0 left-0 right-0 z-50 items-center justify-between px-6 py-3 ${isDocs ? "hidden md:flex" : "flex"}`}
+        className={`absolute top-0 left-0 right-0 z-50 items-center justify-between px-6 py-3 ${isDocs ? "hidden lg:flex" : "flex"}`}
       >
         <div
           className="absolute inset-0"
@@ -187,7 +189,7 @@ export default function Navbar({ lang = "en", dict = {} }) {
                       className="flex items-center gap-3 px-4 py-2.5 text-sm text-white/80 hover:bg-white/5 hover:text-white transition-colors w-full text-left"
                     >
                       <History size={16} />
-                      Manage Orders
+                      {dict.manageOrders || "Manage Orders"}
                     </button>
                     {authMethods.some(m => m.name === "Discord") && (
                       <button 
@@ -197,7 +199,7 @@ export default function Navbar({ lang = "en", dict = {} }) {
                         <svg viewBox="0 0 24 24" fill="currentColor" className="w-4 h-4">
                           <path d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z" />
                         </svg>
-                        Connect Discord
+                        {lang === "pt-br" ? "Conectar Discord" : "Connect Discord"}
                       </button>
                     )}
                     <button 
@@ -205,14 +207,14 @@ export default function Navbar({ lang = "en", dict = {} }) {
                       className="flex items-center gap-3 px-4 py-2.5 text-sm text-white/80 hover:bg-white/5 hover:text-white transition-colors text-left"
                     >
                       <LogOut size={16} />
-                      Logout
+                      {dict.logout || "Logout"}
                     </button>
                   </div>
                 )}
 
                 {/* Cart Button */}
                 <Link
-                  href="/cart"
+                  href={`/${lang}/cart`}
                   className="relative flex items-center justify-center w-12 h-12 rounded-xl transition-colors hover:bg-white/10"
                   style={{ background: "rgba(255,255,255,0.08)", color: "#ffffff" }}
                 >
@@ -227,7 +229,7 @@ export default function Navbar({ lang = "en", dict = {} }) {
             ) : (
               <div className="flex items-center gap-2">
                 <button
-                  onClick={handleLogin}
+                  onClick={() => handleLogin()}
                   disabled={isPending}
                   className="flex items-center gap-2 rounded-xl px-5 py-2.5 text-base font-semibold whitespace-nowrap transition-colors hover:bg-white/20 disabled:opacity-70 disabled:cursor-not-allowed"
                   style={{ background: "rgba(255,255,255,0.15)", color: "#ffffff", cursor: isPending ? "not-allowed" : "pointer" }}
@@ -240,10 +242,10 @@ export default function Navbar({ lang = "en", dict = {} }) {
                   ) : (
                     <img src="/tebexsmall.svg" alt="Tebex Logo" className="h-5 w-auto object-contain" />
                   )}
-                  {isPending ? "Connecting..." : "Login with FiveM"}
+                  {isPending ? (lang === "pt-br" ? "Conectando..." : "Connecting...") : (dict.login || "Login with FiveM")}
                 </button>
                 <Link
-                  href="/cart"
+                  href={`/${lang}/cart`}
                   className="relative flex items-center justify-center w-10 h-10 rounded-xl transition-colors hover:bg-white/20"
                   style={{ background: "rgba(255,255,255,0.15)", color: "#ffffff" }}
                 >
@@ -295,14 +297,14 @@ export default function Navbar({ lang = "en", dict = {} }) {
           <div className="flex flex-col gap-2 mt-4 pt-4 border-t border-white/10">
             {/* Cart */}
             <Link
-              href="/cart"
+              href={`/${lang}/cart`}
               onClick={() => setMobileOpen(false)}
               className="flex items-center justify-between px-5 py-3.5 rounded-2xl transition-all"
               style={{ background: "rgba(255,255,255,0.05)" }}
             >
               <div className="flex items-center gap-3">
                 <ShoppingCart size={18} className="text-white" />
-                <span className="text-[15px] text-white font-medium">{dict.cart || "Cart"}</span>
+                <span className="text-[15px] text-white font-medium">{dict.cart || (lang === "pt-br" ? "Carrinho" : "Cart")}</span>
               </div>
               {packagesCount > 0 && (
                 <div className="w-6 h-6 rounded-full bg-orange-500 text-white flex items-center justify-center text-xs font-bold">
@@ -329,7 +331,7 @@ export default function Navbar({ lang = "en", dict = {} }) {
                   className="flex items-center gap-3 px-5 py-3 rounded-2xl hover:bg-white/5 transition-all text-left text-white/80"
                 >
                   <History size={18} />
-                  <span className="text-[14px] font-medium">Manage Orders</span>
+                  <span className="text-[14px] font-medium">{dict.manageOrders || "Manage Orders"}</span>
                 </button>
                 
                 {authMethods.some(m => m.name === "Discord") && (
@@ -343,7 +345,7 @@ export default function Navbar({ lang = "en", dict = {} }) {
                     <svg viewBox="0 0 24 24" fill="currentColor" className="w-5 h-5 text-[#5865F2]">
                       <path d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z" />
                     </svg>
-                    <span className="text-[14px] font-medium">Connect Discord</span>
+                    <span className="text-[14px] font-medium">{lang === "pt-br" ? "Conectar Discord" : "Connect Discord"}</span>
                   </button>
                 )}
                 
@@ -355,7 +357,7 @@ export default function Navbar({ lang = "en", dict = {} }) {
                   className="flex items-center gap-3 px-5 py-3 rounded-2xl hover:bg-white/5 transition-all text-left text-red-400"
                 >
                   <LogOut size={18} />
-                  <span className="text-[14px] font-medium">Logout</span>
+                  <span className="text-[14px] font-medium">{dict.logout || "Logout"}</span>
                 </button>
               </div>
             ) : (
@@ -376,7 +378,7 @@ export default function Navbar({ lang = "en", dict = {} }) {
                 ) : (
                   <img src="/tebexsmall.svg" alt="Tebex" className="h-5 w-auto object-contain brightness-0 invert" />
                 )}
-                {isPending ? "Connecting..." : "Login with FiveM"}
+                {isPending ? (lang === "pt-br" ? "Conectando..." : "Connecting...") : (dict.login || "Login with FiveM")}
               </button>
             )}
 

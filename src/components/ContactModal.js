@@ -7,6 +7,7 @@ export default function ContactModal({ dict = {} }) {
   const [isOpen, setIsOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
+  const modalDict = dict.email_modal || dict;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -69,7 +70,7 @@ export default function ContactModal({ dict = {} }) {
             style={{ background: "#191919", border: "1px solid rgba(255,255,255,0.1)" }}
           >
             <div className="flex items-center justify-between mb-4">
-              <h2 className="text-2xl font-bold text-white">{dict.email_modal?.title || "Contact Us"}</h2>
+              <h2 className="text-2xl font-bold text-white">{modalDict?.title || "Contact Us"}</h2>
               <button 
                 onClick={() => setIsOpen(false)}
                 className="p-2 rounded-lg text-white/50 hover:text-white hover:bg-white/10 transition-colors"
@@ -83,7 +84,7 @@ export default function ContactModal({ dict = {} }) {
               <div style={{ color: "#f97316" }} className="mt-0.5 shrink-0">
                 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
               </div>
-              <p className="text-white/70 leading-relaxed" dangerouslySetInnerHTML={{ __html: dict.email_modal?.warning || "<strong>Note:</strong> Email replies can take up to <strong class='text-orange-400'>1 week</strong>. For a faster response, we highly recommend opening a ticket on our Discord server." }} />
+              <p className="text-white/70 leading-relaxed" dangerouslySetInnerHTML={{ __html: modalDict?.warning || "<strong>Note:</strong> Email replies can take up to <strong class='text-orange-400'>1 week</strong>. For a faster response, we highly recommend opening a ticket on our Discord server." }} />
             </div>
 
             {success ? (
@@ -91,13 +92,13 @@ export default function ContactModal({ dict = {} }) {
                 <div className="w-16 h-16 rounded-full bg-green-500/20 flex items-center justify-center text-green-500 mb-4">
                   <Send size={32} />
                 </div>
-                <h3 className="text-xl font-bold text-white mb-2">{dict.email_modal?.success_title || "Message Sent!"}</h3>
-                <p className="text-white/60">{dict.email_modal?.success_desc || "We've received your email and will get back to you shortly."}</p>
+                <h3 className="text-xl font-bold text-white mb-2">{modalDict?.success_title || "Message Sent!"}</h3>
+                <p className="text-white/60">{modalDict?.success_desc || "We've received your email and will get back to you shortly."}</p>
               </div>
             ) : (
               <form onSubmit={handleSubmit} className="flex flex-col gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-white/70 mb-1.5">{dict.email_modal?.your_email || "Your Email"}</label>
+                  <label className="block text-sm font-medium text-white/70 mb-1.5">{modalDict?.your_email || "Your Email"}</label>
                   <input 
                     name="email"
                     type="email" 
@@ -109,7 +110,7 @@ export default function ContactModal({ dict = {} }) {
                 </div>
                 
                 <div>
-                  <label className="block text-sm font-medium text-white/70 mb-1.5">{dict.email_modal?.subject || "Subject"}</label>
+                  <label className="block text-sm font-medium text-white/70 mb-1.5">{modalDict?.subject || "Subject"}</label>
                   <input 
                     name="subject"
                     type="text" 
@@ -121,7 +122,7 @@ export default function ContactModal({ dict = {} }) {
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-white/70 mb-1.5">{dict.email_modal?.message || "Message"}</label>
+                  <label className="block text-sm font-medium text-white/70 mb-1.5">{modalDict?.message || "Message"}</label>
                   <textarea 
                     name="message"
                     required
@@ -145,7 +146,7 @@ export default function ContactModal({ dict = {} }) {
                     </svg>
                   ) : (
                     <>
-                      <Send size={18} /> {dict.email_modal?.send || "Send Message"}
+                      <Send size={18} /> {modalDict?.send || "Send Message"}
                     </>
                   )}
                 </button>

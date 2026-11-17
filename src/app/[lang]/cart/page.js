@@ -19,7 +19,7 @@ export default async function CartPage({ params }) {
   const rates = await getExchangeRates();
   
   // Exclude packages already in the cart from suggestions
-  const basketIds = basket?.packages?.map(p => p.id) || [];
+  const basketIds = basket?.packages?.map(p => p.package?.id || p.id) || [];
   const suggestedProducts = allPackages.filter(p => !basketIds.includes(p.id));
 
   return (

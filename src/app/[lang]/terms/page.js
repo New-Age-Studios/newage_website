@@ -5,7 +5,8 @@ export const metadata = {
 
 import Link from 'next/link';
 
-export default function TermsPage() {
+export default async function TermsPage({ params }) {
+  const { lang } = await params;
   return (
     <div className="select-text" style={{ fontFamily: "'Inter', sans-serif", background: "#141414", minHeight: "100vh", paddingTop: 80, paddingBottom: 80 }}>
       <div className="container mx-auto max-w-[800px] px-6 lg:px-12 py-12">
@@ -38,7 +39,7 @@ export default function TermsPage() {
 
           <h2 className="text-xl font-bold text-white mt-12 mb-4">Refunds</h2>
           <p className="mb-6">
-            Please see our <Link href="/refunds" className="text-orange-500 hover:underline">Refunds Policy</Link> for information about refunds.
+            Please see our <Link href={`/${lang}/refunds`} className="text-orange-500 hover:underline">Refunds Policy</Link> for information about refunds.
           </p>
 
           <h2 className="text-xl font-bold text-white mt-12 mb-4">Support</h2>
@@ -48,7 +49,7 @@ export default function TermsPage() {
 
           <h2 className="text-xl font-bold text-white mt-12 mb-4">Privacy</h2>
           <p className="mb-10">
-            For information about how we collect, use, and protect your personal data, please see our <Link href="/privacy" className="text-orange-500 hover:underline">Privacy Policy</Link>.
+            For information about how we collect, use, and protect your personal data, please see our <Link href={`/${lang}/privacy`} className="text-orange-500 hover:underline">Privacy Policy</Link>.
           </p>
 
           <p className="text-sm pt-8 mt-8 border-t border-white/10" style={{ color: "rgba(255,255,255,0.3)" }}>

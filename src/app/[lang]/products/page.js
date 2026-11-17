@@ -23,11 +23,11 @@ export default async function ScriptsPage({ params }) {
           className="mb-8"
           style={{ fontSize: "clamp(1.5rem, 3vw, 2rem)", fontWeight: 800, color: "#f2f2f2", fontFamily: "'Barlow', sans-serif" }}
         >
-          Products
+          {dict.navbar?.products || "Products"}
         </h1>
 
-        <Suspense fallback={<div className="py-20 text-center text-white/50">Carregando produtos...</div>}>
-          <ProductFilter products={products} currencyCode={currencyCode} rates={rates} dict={dict.product} />
+        <Suspense fallback={<div className="py-20 text-center text-white/50">{lang === "pt-br" ? "Carregando produtos..." : "Loading products..."}</div>}>
+          <ProductFilter products={products} currencyCode={currencyCode} rates={rates} dict={dict.product} lang={lang} />
         </Suspense>
       </div>
     </div>

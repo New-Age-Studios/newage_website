@@ -44,6 +44,7 @@ export default function ClientAddToCart({ packageId, returnPath, isSecondary = f
           setShowModal(true);
         } else {
           // Buy Now: redirects
+          window.dispatchEvent(new Event("cart-updated"));
           router.push(`/${lang}/cart`);
         }
       } catch (error) {

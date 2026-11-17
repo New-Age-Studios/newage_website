@@ -12,15 +12,13 @@ import { getExchangeRates, formatCurrency } from "@/lib/currency";
 
 export default async function ProductPage({ params }) {
   const { id, lang } = await params;
-  const product = await getPackage(id);
   const products = await getPackages();
+  const product = products.find((pkg) => pkg.id.toString() === id.toString());
   const basket = await getBasketData();
   const dict = await getDictionary(lang);
   const cookieStore = await cookies();
   const currencyCode = cookieStore.get("NEXT_CURRENCY")?.value || "USD";
   const rates = await getExchangeRates();
-
-  const inCart = basket?.packages?.some(p => (p.package?.id || p.id) === product.id) || false;
 
   if (!product) {
     return (
@@ -32,6 +30,8 @@ export default async function ProductPage({ params }) {
       </div>
     );
   }
+
+  const inCart = basket?.packages?.some(p => (p.package?.id || p.id) === product.id) || false;
 
   return (
     <div style={{ fontFamily: "'Inter', sans-serif", background: "#141414", minHeight: "100vh", paddingTop: 80 }}>

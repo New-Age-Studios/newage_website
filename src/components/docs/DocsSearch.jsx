@@ -19,11 +19,11 @@ export default function DocsSearch({ nav = [], lang }) {
     for (const section of nav) {
       if (section.items) {
         for (const item of section.items) {
-          if (!item.external && item.slug !== undefined) {
+          if (!item.external && !item.isComingSoon && item.slug !== undefined) {
             items.push({ ...item, category: section.title || "General" });
             if (item.items) {
               for (const sub of item.items) {
-                if (!sub.external && sub.slug !== undefined) {
+                if (!sub.external && !sub.isComingSoon && sub.slug !== undefined) {
                   items.push({ ...sub, category: item.title });
                 }
               }

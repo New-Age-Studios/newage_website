@@ -54,7 +54,7 @@ export default async function SupportPage({ params }) {
                 <MessageSquare size={18} fill="currentColor" />
                 {dict.support.join_discord}
               </a>
-              <ContactModal dict={dict.support.email_modal} />
+              <ContactModal dict={dict.support} />
             </div>
 
              {/* Quick Steps */}

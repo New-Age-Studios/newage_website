@@ -44,9 +44,9 @@ export default function Footer({ lang = "en", dict = {}, currencyCode = "USD" })
     {
       title: dict.cols?.more || "More from New Age",
       links: [
-        { label: dict.links?.blog || "Blog", href: `/${lang}/blog` },
+        { label: dict.links?.docs || (lang === "pt-br" ? "Documentação" : "Documentation"), href: `/${lang}/docs` },
         { label: dict.links?.map_packages || "Map Packages", href: `/${lang}/scripts` },
-        { label: dict.links?.community || "Community", href: "https://discord.gg/newage" },
+        { label: dict.links?.community || "Community", href: "https://discord.gg/FbbVp5tcEZ" },
       ],
     },
   ];

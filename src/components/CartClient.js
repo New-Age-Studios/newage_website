@@ -22,6 +22,7 @@ export default function CartClient({ initialBasket, suggestedProducts, allPackag
 
   const packages = basket?.packages || [];
   const totalPrice = basket?.total_price || 0;
+  const salesTax = basket?.sales_tax || 0;
   const appliedCoupons = basket?.coupons || [];
   const discount = basket?.discount || 0;
 
@@ -82,6 +83,7 @@ export default function CartClient({ initialBasket, suggestedProducts, allPackag
         return acc + (sProd?.total_price ?? curr.total_price ?? curr.package?.total_price ?? curr.price ?? curr.base_price ?? 0);
       }, 0);
       setBasket({ ...basket, packages: newPackages, total_price: newTotal });
+      window.dispatchEvent(new Event("cart-updated"));
       router.refresh();
     });
   };
@@ -256,12 +258,12 @@ export default function CartClient({ initialBasket, suggestedProducts, allPackag
                 </div>
                 <div className="flex justify-between items-center">
                   <span className="text-sm text-white/50">{dict.sales_tax || "Sales Tax"}</span>
-                  <span className="text-sm text-white/80">{packages.length === 0 ? formatCurrency(0, currencyCode, rates) : zeroPriceText}</span>
+                  <span className="text-sm text-white/80">{packages.length === 0 ? formatCurrency(0, currencyCode, rates) : salesTax === 0 ? zeroPriceText : formatCurrency(salesTax, currencyCode, rates)}</span>
                 </div>
                 {discount > 0 && (
                   <div className="flex justify-between items-center text-orange-400">
                     <span className="text-sm font-bold">{dict.discount || "Discount"}</span>
-                    <span className="text-sm font-bold">-${discount}</span>
+                    <span className="text-sm font-bold">-{formatCurrency(discount, currencyCode, rates)}</span>
                   </div>
                 )}
                 <div className="flex justify-between items-center mt-2">

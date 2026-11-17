@@ -83,7 +83,9 @@ function Confetti() {
 
 export default function SuccessClient({ lang, t, transactionId }) {
   useEffect(() => {
-    logout();
+    logout().then(() => {
+      window.dispatchEvent(new Event("cart-updated"));
+    });
   }, []);
 
   return (
