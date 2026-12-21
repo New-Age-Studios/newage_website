@@ -1,0 +1,363 @@
+import initialStoreData from "@/data/store.json";
+import { db, isFirebaseConfigured } from "@/lib/firebase";
+import {
+  collection,
+  getDocs,
+  doc,
+  setDoc,
+  deleteDoc,
+  getDoc,
+} from "firebase/firestore";
+
+const LOCAL_MSFS_KEY = "na_store_msfs_products_v1";
+const LOCAL_FORUM_KEY = "na_store_forum_posts_v1";
+
+function slugify(text) {
+  return text
+    .toString()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/(^-|-$)+/g, "");
+}
+
+function sortProducts(list) {
+  return [...(list || [])].sort(
+    (a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)
+  );
+}
+
+function sortPosts(list) {
+  return [...(list || [])].sort((a, b) => {
+    if (Boolean(b.pinned) !== Boolean(a.pinned)) {
+      return b.pinned ? 1 : -1;
+    }
+    return new Date(b.createdAt || 0) - new Date(a.createdAt || 0);
+  });
+}
+
+function readBrowserCache(key, fallback) {
+  if (typeof window === "undefined") return fallback;
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch {}
+  return fallback;
+}
+
+function writeBrowserCache(key, items) {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.setItem(key, JSON.stringify(items));
+  } catch {}
+}
+
+// Synchronous build-time snapshots (for Static Export prerendering & generateStaticParams)
+export function getInitialMsfsProducts() {
+  return sortProducts(initialStoreData.msfsProducts || []);
+}
+
+export function getInitialForumPosts() {
+  return sortPosts(initialStoreData.forumPosts || []);
+}
+
+// ==========================================
+// FLIGHT SIMULATOR (MSFS) PRODUCTS
+// ==========================================
+
+export async function getMsfsProducts() {
+  const seed = getInitialMsfsProducts();
+
+  if (isFirebaseConfigured && db) {
+    try {
+      const snap = await getDocs(collection(db, "msfs_products"));
+      if (!snap.empty) {
+        const items = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        return sortProducts(items);
+      }
+    } catch (err) {
+      console.error("Firestore getMsfsProducts error, using fallback:", err);
+    }
+  }
+
+  return sortProducts(readBrowserCache(LOCAL_MSFS_KEY, seed));
+}
+
+export async function getMsfsProduct(id) {
+  const products = await getMsfsProducts();
+  return products.find((p) => p.id.toString() === id.toString()) || null;
+}
+
+export async function saveMsfsProduct(payload) {
+  const id =
+    payload.id?.trim() ||
+    `${slugify(payload.name || "msfs-addon")}-${Date.now().toString().slice(-4)}`;
+
+  const isFree = Boolean(payload.isFree);
+  const priceUSD = isFree ? 0 : Math.max(0, parseFloat(payload.priceUSD) || 0);
+
+  const galleryUrls = Array.isArray(payload.galleryUrls)
+    ? payload.galleryUrls
+    : (payload.galleryUrls || "")
+        .split("\n")
+        .map((u) => u.trim())
+        .filter(Boolean);
+
+  const mainImage =
+    payload.image?.trim() ||
+    galleryUrls[0] ||
+    "https://images.unsplash.com/photo-1540339832862-474599807836?w=1200&auto=format&fit=crop&q=80";
+
+  const allImages = Array.from(new Set([mainImage, ...galleryUrls])).map(
+    (url) => ({
+      url,
+      type: "image",
+    })
+  );
+
+  let description = payload.description || "";
+  if (payload.descriptionPt || payload.descriptionEn) {
+    const enPart = (payload.descriptionEn || payload.descriptionPt || "").trim();
+    const ptPart = (payload.descriptionPt || payload.descriptionEn || "").trim();
+    const ytComment = payload.youtubeUrl?.trim()
+      ? `<!-- ${payload.youtubeUrl.trim()} -->`
+      : "";
+    description = `${ytComment}[en]${enPart}[/en][pt-br]${ptPart}[/pt-br]`;
+  } else if (
+    payload.youtubeUrl?.trim() &&
+    !description.includes(payload.youtubeUrl.trim())
+  ) {
+    description = `<!-- ${payload.youtubeUrl.trim()} -->${description}`;
+  }
+
+  const product = {
+    id,
+    name: payload.name?.trim() || "Untitled MSFS Addon",
+    category: payload.category?.trim() || "Airports",
+    simulatorVersion: payload.simulatorVersion?.trim() || "MSFS 2020 & 2024",
+    isFree,
+    hasMarketplaceTag:
+      payload.hasMarketplaceTag !== undefined
+        ? Boolean(payload.hasMarketplaceTag)
+        : !isFree,
+    priceUSD,
+    downloadUrl: isFree ? payload.downloadUrl?.trim() || "" : "",
+    marketplaceSearch: payload.marketplaceSearch?.trim() || "New Age Studios",
+    youtubeUrl: payload.youtubeUrl?.trim() || "",
+    image: mainImage,
+    media: allImages,
+    description,
+    createdAt: payload.createdAt || new Date().toISOString(),
+  };
+
+  if (isFirebaseConfigured && db) {
+    try {
+      await setDoc(doc(db, "msfs_products", id), product);
+    } catch (err) {
+      console.error("Firestore saveMsfsProduct error:", err);
+    }
+  }
+
+  const current = readBrowserCache(LOCAL_MSFS_KEY, getInitialMsfsProducts());
+  const idx = current.findIndex((p) => p.id === id);
+  const next =
+    idx >= 0
+      ? current.map((p) => (p.id === id ? product : p))
+      : [product, ...current];
+  writeBrowserCache(LOCAL_MSFS_KEY, next);
+
+  return product;
+}
+
+export async function deleteMsfsProduct(id) {
+  if (isFirebaseConfigured && db) {
+    try {
+      await deleteDoc(doc(db, "msfs_products", id));
+    } catch (err) {
+      console.error("Firestore deleteMsfsProduct error:", err);
+    }
+  }
+
+  const current = readBrowserCache(LOCAL_MSFS_KEY, getInitialMsfsProducts());
+  writeBrowserCache(
+    LOCAL_MSFS_KEY,
+    current.filter((p) => p.id !== id)
+  );
+  return true;
+}
+
+// ==========================================
+// DEVELOPMENT FORUM POSTS
+// ==========================================
+
+export async function getForumPosts() {
+  const seed = getInitialForumPosts();
+
+  if (isFirebaseConfigured && db) {
+    try {
+      const snap = await getDocs(collection(db, "forum_posts"));
+      if (!snap.empty) {
+        const items = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        return sortPosts(items);
+      }
+    } catch (err) {
+      console.error("Firestore getForumPosts error, using fallback:", err);
+    }
+  }
+
+  return sortPosts(readBrowserCache(LOCAL_FORUM_KEY, seed));
+}
+
+export async function getForumPost(id) {
+  const posts = await getForumPosts();
+  return posts.find((p) => p.id.toString() === id.toString()) || null;
+}
+
+export async function saveForumPost(payload) {
+  const id =
+    payload.id?.trim() ||
+    `${slugify(payload.title || "devlog")}-${Date.now().toString().slice(-4)}`;
+
+  const current = readBrowserCache(LOCAL_FORUM_KEY, getInitialForumPosts());
+  const existing = current.find((p) => p.id === id);
+
+  let content = payload.content || "";
+  if (payload.contentPt || payload.contentEn) {
+    const enPart = (payload.contentEn || payload.contentPt || "").trim();
+    const ptPart = (payload.contentPt || payload.contentEn || "").trim();
+    content = `[en]${enPart}[/en][pt-br]${ptPart}[/pt-br]`;
+  }
+
+  const post = {
+    id,
+    title: payload.title?.trim() || "Development Update",
+    game: payload.game || "MSFS",
+    tag: payload.tag || "Devlog",
+    pinned: Boolean(payload.pinned),
+    authorName: payload.authorName?.trim() || "New Age Studios",
+    authorAvatar: payload.authorAvatar?.trim() || "/na-studios.svg",
+    authorRole: payload.authorRole?.trim() || "Developer",
+    coverImage: payload.coverImage?.trim() || "",
+    youtubeUrl: payload.youtubeUrl?.trim() || "",
+    content,
+    likes: existing?.likes ?? payload.likes ?? 0,
+    comments: existing?.comments ?? payload.comments ?? [],
+    createdAt:
+      existing?.createdAt || payload.createdAt || new Date().toISOString(),
+  };
+
+  if (isFirebaseConfigured && db) {
+    try {
+      await setDoc(doc(db, "forum_posts", id), post);
+    } catch (err) {
+      console.error("Firestore saveForumPost error:", err);
+    }
+  }
+
+  const idx = current.findIndex((p) => p.id === id);
+  const next =
+    idx >= 0 ? current.map((p) => (p.id === id ? post : p)) : [post, ...current];
+  writeBrowserCache(LOCAL_FORUM_KEY, next);
+
+  return post;
+}
+
+export async function deleteForumPost(id) {
+  if (isFirebaseConfigured && db) {
+    try {
+      await deleteDoc(doc(db, "forum_posts", id));
+    } catch (err) {
+      console.error("Firestore deleteForumPost error:", err);
+    }
+  }
+
+  const current = readBrowserCache(LOCAL_FORUM_KEY, getInitialForumPosts());
+  writeBrowserCache(
+    LOCAL_FORUM_KEY,
+    current.filter((p) => p.id !== id)
+  );
+  return true;
+}
+
+export async function likeForumPost(id) {
+  let updatedPost = null;
+
+  if (isFirebaseConfigured && db) {
+    try {
+      const ref = doc(db, "forum_posts", id);
+      const snap = await getDoc(ref);
+      if (snap.exists()) {
+        const data = snap.data();
+        updatedPost = { ...data, id, likes: (data.likes || 0) + 1 };
+        await setDoc(ref, updatedPost);
+      }
+    } catch (err) {
+      console.error("Firestore likeForumPost error:", err);
+    }
+  }
+
+  const current = readBrowserCache(LOCAL_FORUM_KEY, getInitialForumPosts());
+  const next = current.map((p) => {
+    if (p.id === id) {
+      const upd = updatedPost || { ...p, likes: (p.likes || 0) + 1 };
+      updatedPost = upd;
+      return upd;
+    }
+    return p;
+  });
+  writeBrowserCache(LOCAL_FORUM_KEY, next);
+
+  return updatedPost;
+}
+
+export async function addForumComment(
+  postId,
+  { authorName, authorAvatar, content }
+) {
+  if (!content?.trim()) return null;
+
+  const newComment = {
+    id: `c-${Date.now()}`,
+    authorName: authorName?.trim() || "Community Member",
+    authorAvatar: authorAvatar || "",
+    content: content.trim(),
+    createdAt: new Date().toISOString(),
+  };
+
+  let updatedPost = null;
+
+  if (isFirebaseConfigured && db) {
+    try {
+      const ref = doc(db, "forum_posts", postId);
+      const snap = await getDoc(ref);
+      if (snap.exists()) {
+        const data = snap.data();
+        const comments = [...(data.comments || []), newComment];
+        updatedPost = { ...data, id: postId, comments };
+        await setDoc(ref, updatedPost);
+      }
+    } catch (err) {
+      console.error("Firestore addForumComment error:", err);
+    }
+  }
+
+  const current = readBrowserCache(LOCAL_FORUM_KEY, getInitialForumPosts());
+  const next = current.map((p) => {
+    if (p.id === postId) {
+      const upd = updatedPost || {
+        ...p,
+        comments: [...(p.comments || []), newComment],
+      };
+      updatedPost = upd;
+      return upd;
+    }
+    return p;
+  });
+  writeBrowserCache(LOCAL_FORUM_KEY, next);
+
+  return updatedPost;
+}

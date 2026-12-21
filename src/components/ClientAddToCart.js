@@ -3,7 +3,7 @@
 import { useTransition, useState, useEffect } from "react";
 import { useRouter, useParams } from "next/navigation";
 import { ShoppingCart, Plus, Check, X } from "lucide-react";
-import { addToCart } from "@/app/actions/cart";
+import { addToCart } from "@/lib/cart-client";
 import LoginModal from "./LoginModal";
 
 export default function ClientAddToCart({ packageId, returnPath, isSecondary = false, alreadyInCart = false, dict = {} }) {

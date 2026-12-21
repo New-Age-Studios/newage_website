@@ -3,7 +3,7 @@
 import { useTransition, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { Sparkles } from "lucide-react";
-import { addSubscription } from "@/app/actions/cart";
+import { addSubscription } from "@/lib/cart-client";
 import LoginModal from "./LoginModal";
 
 export default function FreeTrialButton({ packageId, returnPath, trialDays = 7, dict = {} }) {

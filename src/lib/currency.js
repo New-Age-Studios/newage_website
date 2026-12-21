@@ -1,23 +1,48 @@
+export const FALLBACK_RATES = {
+  USD: 1,
+  BRL: 5.65,
+  EUR: 0.94,
+  GBP: 0.79,
+  CAD: 1.42,
+  AUD: 1.54,
+};
+
+const RATES_CACHE_KEY = "na_exchange_rates_v1";
+const RATES_TTL_MS = 60 * 60 * 1000; // 1 hour
+
 export async function getExchangeRates() {
+  if (typeof window !== "undefined") {
+    try {
+      const cached = localStorage.getItem(RATES_CACHE_KEY);
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (parsed?.rates && Date.now() - parsed.timestamp < RATES_TTL_MS) {
+          return parsed.rates;
+        }
+      }
+    } catch {}
+  }
+
   try {
-    const res = await fetch("https://api.exchangerate-api.com/v4/latest/USD", {
-      next: { revalidate: 3600 }, // Cache for 1 hour
-    });
+    const res = await fetch("https://api.exchangerate-api.com/v4/latest/USD");
     if (!res.ok) throw new Error("Failed to fetch rates");
     const data = await res.json();
-    return data.rates;
+    if (data?.rates) {
+      if (typeof window !== "undefined") {
+        try {
+          localStorage.setItem(
+            RATES_CACHE_KEY,
+            JSON.stringify({ timestamp: Date.now(), rates: data.rates })
+          );
+        } catch {}
+      }
+      return data.rates;
+    }
   } catch (error) {
     console.error("Error fetching exchange rates:", error);
-    // Fallback rates in case the API goes down
-    return {
-      USD: 1,
-      BRL: 5.5,
-      EUR: 0.95,
-      GBP: 0.8,
-      CAD: 1.4,
-      AUD: 1.5,
-    };
   }
+
+  return FALLBACK_RATES;
 }
 
 export const currencies = [
@@ -58,18 +83,16 @@ export function getCurrencyData(code) {
   return currencies.find((c) => c.code === code) || currencies[0];
 }
 
-export function formatCurrency(amountUSD, currencyCode, rates) {
+export function formatCurrency(amountUSD, currencyCode = "USD", rates = FALLBACK_RATES) {
   if (!amountUSD) return getCurrencyData(currencyCode).symbol + "0";
-  
-  const rate = rates[currencyCode] || 1;
+
+  const rate = (rates && rates[currencyCode]) || FALLBACK_RATES[currencyCode] || 1;
   const convertedAmount = amountUSD * rate;
-  
   const currencyData = getCurrencyData(currencyCode);
-  
-  // Format with 2 decimal places, or 0 if whole number
-  const formattedAmount = Number.isInteger(convertedAmount) 
-    ? convertedAmount.toString() 
+
+  const formattedAmount = Number.isInteger(convertedAmount)
+    ? convertedAmount.toString()
     : convertedAmount.toFixed(2);
-    
+
   return `${currencyData.symbol}${formattedAmount}`;
 }

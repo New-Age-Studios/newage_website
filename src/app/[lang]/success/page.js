@@ -1,18 +1,10 @@
+import { Suspense } from "react";
 import { getDictionary } from "@/dictionaries";
 import SuccessClient from "./SuccessClient";
 
-export default async function SuccessPage(props) {
-  const params = await props.params;
-  const searchParams = await props.searchParams;
-  const { lang } = params;
+export default async function SuccessPage({ params }) {
+  const { lang } = await params;
   const dict = await getDictionary(lang);
-
-  const transactionId =
-    searchParams?.["txn-id"] ||
-    searchParams?.["tbx-id"] ||
-    searchParams?.txnId ||
-    searchParams?.transaction_id ||
-    null;
 
   const t = dict.success || {
     title: "Order Complete!",
@@ -29,5 +21,9 @@ export default async function SuccessPage(props) {
     noItems: "No items to display.",
   };
 
-  return <SuccessClient lang={lang} t={t} transactionId={transactionId} />;
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-[#141414]" />}>
+      <SuccessClient lang={lang} t={t} />
+    </Suspense>
+  );
 }

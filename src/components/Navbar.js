@@ -4,12 +4,15 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ShoppingCart, Menu, X, ChevronDown, History, LogOut, Globe, ChevronRight } from "lucide-react";
 import { useState, useTransition, useEffect, useRef } from "react";
-import { initiateLogin, getBasketData, logout, getAvailableAuthMethods } from "@/app/actions/cart";
+import { initiateLogin, getBasketData, logout, getAvailableAuthMethods } from "@/lib/cart-client";
+import { BASE_PATH } from "@/lib/base-path";
 
 export default function Navbar({ lang = "en", dict = {} }) {
   const navLinks = [
     { label: dict.home || "Home", href: `/${lang}` },
-    { label: dict.products || "Products", href: `/${lang}/products` },
+    { label: dict.flightSimulator || "Flight Simulator", href: `/${lang}/flight-simulator` },
+    { label: dict.fivem || dict.products || "FiveM", href: `/${lang}/scripts` },
+    { label: dict.forum || "Forum", href: `/${lang}/forum` },
     { label: dict.docs || "Docs", href: `/${lang}/docs` },
     { label: dict.support || "Support", href: `/${lang}/support` },
   ];
@@ -58,6 +61,15 @@ export default function Navbar({ lang = "en", dict = {} }) {
     };
   }, []);
 
+  const switchLanguage = (targetLang) => {
+    document.cookie = `NEXT_LOCALE=${targetLang}; path=/; max-age=31536000; SameSite=Lax`;
+    const p = window.location.pathname;
+    const rel = BASE_PATH && p.startsWith(BASE_PATH) ? p.slice(BASE_PATH.length) : p;
+    const replaced = rel.replace(/^\/(en|pt-br)(\/|$)/i, `/${targetLang}$2`);
+    const nextPath = replaced === rel ? `/${targetLang}/` : replaced;
+    window.location.href = `${BASE_PATH}${nextPath}${window.location.search}${window.location.hash}`;
+  };
+
   const handleLogin = (provider = "FiveM") => {
     startTransition(() => {
       initiateLogin(window.location.pathname, provider);
@@ -78,6 +90,13 @@ export default function Navbar({ lang = "en", dict = {} }) {
   const packagesCount = basketData?.packages?.length || 0;
 
   const isDocs = pathname?.includes('/docs');
+  const isFivemSection = Boolean(
+    pathname &&
+      (pathname.includes('/scripts') ||
+        pathname.includes('/products') ||
+        pathname.includes('/cart') ||
+        pathname.includes('/success'))
+  );
 
   return (
     <>
@@ -92,7 +111,7 @@ export default function Navbar({ lang = "en", dict = {} }) {
 
         <div className="relative flex items-center justify-between w-full max-w-[1200px] mx-auto">
           {/* Logo (Left) */}
-          <div className="flex justify-start shrink-0 w-[180px] lg:w-[220px]">
+          <div className="flex justify-start shrink-0 lg:w-[200px]">
             <Link href={`/${lang}`} className="flex items-center shrink-0">
               <img 
                 src="/na-studios.svg" 
@@ -104,16 +123,16 @@ export default function Navbar({ lang = "en", dict = {} }) {
           </div>
 
           {/* Desktop links (Center) */}
-          <div className="hidden md:flex items-center justify-center gap-1 lg:gap-2 flex-1 px-4">
+          <div className="hidden md:flex items-center justify-center gap-1 lg:gap-1.5 flex-1 px-2">
             {navLinks.map((link) => (
               <Link
                 key={link.href}
                 href={link.href}
                 target={link.href.startsWith("http") ? "_blank" : undefined}
                 rel={link.href.startsWith("http") ? "noopener noreferrer" : undefined}
-                className="text-base px-4 py-2 rounded-xl transition-all hover:bg-white/10"
+                className="whitespace-nowrap text-sm lg:text-base px-3 lg:px-3.5 py-2 rounded-xl transition-all hover:bg-white/10"
                 style={{
-                  color: pathname?.startsWith(link.href) && link.href !== "/" && !link.href.startsWith("http") ? "#ffffff" : "rgba(255,255,255,0.85)",
+                  color: pathname?.startsWith(link.href) && link.href !== `/${lang}` && link.href !== "/" && !link.href.startsWith("http") ? "#ffffff" : "rgba(255,255,255,0.85)",
                   fontWeight: 600,
                   letterSpacing: "0.01em"
                 }}
@@ -124,7 +143,7 @@ export default function Navbar({ lang = "en", dict = {} }) {
           </div>
 
           {/* Right side (Right) */}
-          <div className="hidden md:flex items-center justify-end gap-3 shrink-0 relative w-[240px] lg:w-[320px]" ref={dropdownRef}>
+          <div className="hidden md:flex items-center justify-end gap-3 shrink-0 relative lg:min-w-[200px]" ref={dropdownRef}>
             
             {/* Language Switcher */}
             <div className="relative group">
@@ -138,20 +157,14 @@ export default function Navbar({ lang = "en", dict = {} }) {
               <div className="absolute top-full right-0 mt-2 w-32 rounded-xl shadow-2xl py-2 flex flex-col opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all"
                    style={{ background: "#1f1f1f", border: "1px solid rgba(255,255,255,0.1)" }}>
                 <button 
-                  onClick={() => {
-                    document.cookie = "NEXT_LOCALE=en; path=/; max-age=31536000";
-                    window.location.href = window.location.pathname.replace(/^(\/(en|pt-br))/, '/en');
-                  }}
+                  onClick={() => switchLanguage('en')}
                   className="flex items-center gap-2 px-4 py-2 text-sm text-left hover:bg-white/10"
                   style={{ color: lang === 'en' ? '#f97316' : '#fff' }}
                 >
                   English
                 </button>
                 <button 
-                  onClick={() => {
-                    document.cookie = "NEXT_LOCALE=pt-br; path=/; max-age=31536000";
-                    window.location.href = window.location.pathname.replace(/^(\/(en|pt-br))/, '/pt-br');
-                  }}
+                  onClick={() => switchLanguage('pt-br')}
                   className="flex items-center gap-2 px-4 py-2 text-sm text-left hover:bg-white/10"
                   style={{ color: lang === 'pt-br' ? '#f97316' : '#fff' }}
                 >
@@ -160,7 +173,7 @@ export default function Navbar({ lang = "en", dict = {} }) {
               </div>
             </div>
 
-            {username ? (
+            {isFivemSection && (username ? (
               <div className="relative flex items-center gap-2">
                 {/* User Button */}
                 <button 
@@ -257,7 +270,7 @@ export default function Navbar({ lang = "en", dict = {} }) {
                   )}
                 </Link>
               </div>
-            )}
+            ))}
           </div>
 
           {/* Mobile hamburger */}
@@ -295,109 +308,107 @@ export default function Navbar({ lang = "en", dict = {} }) {
 
           {/* Mobile bottom actions */}
           <div className="flex flex-col gap-2 mt-4 pt-4 border-t border-white/10">
-            {/* Cart */}
-            <Link
-              href={`/${lang}/cart`}
-              onClick={() => setMobileOpen(false)}
-              className="flex items-center justify-between px-5 py-3.5 rounded-2xl transition-all"
-              style={{ background: "rgba(255,255,255,0.05)" }}
-            >
-              <div className="flex items-center gap-3">
-                <ShoppingCart size={18} className="text-white" />
-                <span className="text-[15px] text-white font-medium">{dict.cart || (lang === "pt-br" ? "Carrinho" : "Cart")}</span>
-              </div>
-              {packagesCount > 0 && (
-                <div className="w-6 h-6 rounded-full bg-orange-500 text-white flex items-center justify-center text-xs font-bold">
-                  {packagesCount}
-                </div>
-              )}
-            </Link>
-
-            {/* Auth */}
-            {username ? (
-              <div className="flex flex-col gap-2">
-                <div className="flex items-center gap-3 px-5 py-3 rounded-2xl bg-white/5">
-                  <div className="w-8 h-8 rounded-full flex items-center justify-center bg-orange-500 text-white font-bold text-sm">
-                    {username.charAt(0).toUpperCase()}
-                  </div>
-                  <span className="text-[15px] font-semibold text-white">{username}</span>
-                </div>
-                
-                <button 
-                  onClick={() => {
-                    setMobileOpen(false);
-                    setManageOrdersOpen(true);
-                  }}
-                  className="flex items-center gap-3 px-5 py-3 rounded-2xl hover:bg-white/5 transition-all text-left text-white/80"
+            {isFivemSection && (
+              <>
+                {/* Cart */}
+                <Link
+                  href={`/${lang}/cart`}
+                  onClick={() => setMobileOpen(false)}
+                  className="flex items-center justify-between px-5 py-3.5 rounded-2xl transition-all"
+                  style={{ background: "rgba(255,255,255,0.05)" }}
                 >
-                  <History size={18} />
-                  <span className="text-[14px] font-medium">{dict.manageOrders || "Manage Orders"}</span>
-                </button>
-                
-                {authMethods.some(m => m.name === "Discord") && (
-                  <button 
+                  <div className="flex items-center gap-3">
+                    <ShoppingCart size={18} className="text-white" />
+                    <span className="text-[15px] text-white font-medium">{dict.cart || (lang === "pt-br" ? "Carrinho" : "Cart")}</span>
+                  </div>
+                  {packagesCount > 0 && (
+                    <div className="w-6 h-6 rounded-full bg-orange-500 text-white flex items-center justify-center text-xs font-bold">
+                      {packagesCount}
+                    </div>
+                  )}
+                </Link>
+
+                {/* Auth */}
+                {username ? (
+                  <div className="flex flex-col gap-2">
+                    <div className="flex items-center gap-3 px-5 py-3 rounded-2xl bg-white/5">
+                      <div className="w-8 h-8 rounded-full flex items-center justify-center bg-orange-500 text-white font-bold text-sm">
+                        {username.charAt(0).toUpperCase()}
+                      </div>
+                      <span className="text-[15px] font-semibold text-white">{username}</span>
+                    </div>
+                    
+                    <button 
+                      onClick={() => {
+                        setMobileOpen(false);
+                        setManageOrdersOpen(true);
+                      }}
+                      className="flex items-center gap-3 px-5 py-3 rounded-2xl hover:bg-white/5 transition-all text-left text-white/80"
+                    >
+                      <History size={18} />
+                      <span className="text-[14px] font-medium">{dict.manageOrders || "Manage Orders"}</span>
+                    </button>
+                    
+                    {authMethods.some(m => m.name === "Discord") && (
+                      <button 
+                        onClick={() => {
+                          setMobileOpen(false);
+                          handleLogin("Discord");
+                        }}
+                        className="flex items-center gap-3 px-5 py-3 rounded-2xl hover:bg-white/5 transition-all text-left text-white/80"
+                      >
+                        <svg viewBox="0 0 24 24" fill="currentColor" className="w-5 h-5 text-[#5865F2]">
+                          <path d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z" />
+                        </svg>
+                        <span className="text-[14px] font-medium">{lang === "pt-br" ? "Conectar Discord" : "Connect Discord"}</span>
+                      </button>
+                    )}
+                    
+                    <button 
+                      onClick={() => {
+                        setMobileOpen(false);
+                        handleLogout();
+                      }}
+                      className="flex items-center gap-3 px-5 py-3 rounded-2xl hover:bg-white/5 transition-all text-left text-red-400"
+                    >
+                      <LogOut size={18} />
+                      <span className="text-[14px] font-medium">{dict.logout || "Logout"}</span>
+                    </button>
+                  </div>
+                ) : (
+                  <button
                     onClick={() => {
                       setMobileOpen(false);
-                      handleLogin("Discord");
+                      handleLogin();
                     }}
-                    className="flex items-center gap-3 px-5 py-3 rounded-2xl hover:bg-white/5 transition-all text-left text-white/80"
+                    disabled={isPending}
+                    className="flex items-center justify-center gap-2 w-full py-3.5 rounded-xl text-[15px] font-bold text-white transition-all active:scale-95 shadow-lg"
+                    style={{ background: "linear-gradient(135deg, #f97316 0%, #ea580c 100%)" }}
                   >
-                    <svg viewBox="0 0 24 24" fill="currentColor" className="w-5 h-5 text-[#5865F2]">
-                      <path d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z" />
-                    </svg>
-                    <span className="text-[14px] font-medium">{lang === "pt-br" ? "Conectar Discord" : "Connect Discord"}</span>
+                    {isPending ? (
+                      <svg className="animate-spin h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                      </svg>
+                    ) : (
+                      <img src="/tebexsmall.svg" alt="Tebex" className="h-5 w-auto object-contain brightness-0 invert" />
+                    )}
+                    {isPending ? (lang === "pt-br" ? "Conectando..." : "Connecting...") : (dict.login || "Login with FiveM")}
                   </button>
                 )}
-                
-                <button 
-                  onClick={() => {
-                    setMobileOpen(false);
-                    handleLogout();
-                  }}
-                  className="flex items-center gap-3 px-5 py-3 rounded-2xl hover:bg-white/5 transition-all text-left text-red-400"
-                >
-                  <LogOut size={18} />
-                  <span className="text-[14px] font-medium">{dict.logout || "Logout"}</span>
-                </button>
-              </div>
-            ) : (
-              <button
-                onClick={() => {
-                  setMobileOpen(false);
-                  handleLogin();
-                }}
-                disabled={isPending}
-                className="flex items-center justify-center gap-2 w-full py-3.5 rounded-xl text-[15px] font-bold text-white transition-all active:scale-95 shadow-lg"
-                style={{ background: "linear-gradient(135deg, #f97316 0%, #ea580c 100%)" }}
-              >
-                {isPending ? (
-                  <svg className="animate-spin h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                  </svg>
-                ) : (
-                  <img src="/tebexsmall.svg" alt="Tebex" className="h-5 w-auto object-contain brightness-0 invert" />
-                )}
-                {isPending ? (lang === "pt-br" ? "Conectando..." : "Connecting...") : (dict.login || "Login with FiveM")}
-              </button>
+              </>
             )}
 
             {/* Language Switcher */}
             <div className="flex gap-2 mt-2">
               <button 
-                onClick={() => {
-                  document.cookie = "NEXT_LOCALE=en; path=/; max-age=31536000";
-                  window.location.href = window.location.pathname.replace(/^(\/(en|pt-br))/, '/en');
-                }}
+                onClick={() => switchLanguage('en')}
                 className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-bold transition-all ${lang === 'en' ? 'bg-orange-500/20 text-orange-500 border border-orange-500/30' : 'bg-white/5 text-white/50 hover:bg-white/10 hover:text-white'}`}
               >
                 <Globe size={16} /> EN
               </button>
               <button 
-                onClick={() => {
-                  document.cookie = "NEXT_LOCALE=pt-br; path=/; max-age=31536000";
-                  window.location.href = window.location.pathname.replace(/^(\/(en|pt-br))/, '/pt-br');
-                }}
+                onClick={() => switchLanguage('pt-br')}
                 className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-bold transition-all ${lang === 'pt-br' ? 'bg-orange-500/20 text-orange-500 border border-orange-500/30' : 'bg-white/5 text-white/50 hover:bg-white/10 hover:text-white'}`}
               >
                 <Globe size={16} /> PT-BR

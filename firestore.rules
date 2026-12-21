@@ -1,0 +1,450 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// This security rules file assumes the following data structures
+// (derived from src/lib/store.js and src/data/store.json):
+//
+// Collection: msfs_products
+// Document ID: slug string matching ^[a-zA-Z0-9_-]{1,220}$
+// Fields:
+//   - id: string (required, immutable on update, must equal document ID, 1..220 chars)
+//   - name: string (required, 1..160 chars) - Product display name
+//   - category: string (required, enum: 'Airports' | 'Scenery' | 'Aircraft' | 'Liveries' | 'Utilities')
+//   - simulatorVersion: string (required, 1..60 chars) - e.g. 'MSFS 2020 & 2024'
+//   - isFree: bool (required) - Freeware vs Marketplace paid product
+//   - hasMarketplaceTag: bool (required) - Displays 'Marketplace MSFS' badge
+//   - priceUSD: number (required, 0..10000; must be 0 when isFree == true)
+//   - downloadUrl: string (required; '' when isFree == false; '' or http(s) URL <= 2048 chars when isFree == true)
+//   - marketplaceSearch: string (required, 0..150 chars) - MSFS Marketplace search term
+//   - youtubeUrl: string (optional; '' or valid YouTube http(s) URL <= 500 chars)
+//   - image: string (required; http(s) URL <= 2048 chars, safe relative path <= 300 chars, or raster data:image base64 <= 250000 chars)
+//   - media: list<map> (required, 1..15 items; each item has exact keys ['url', 'type'] with type == 'image' and valid image source)
+//   - description: string (required, 0..30000 chars) - Localized [en]/[pt-br] HTML description
+//   - createdAt: string (required, ISO 8601 date string, 20..40 chars)
+//
+// Collection: forum_posts
+// Document ID: slug string matching ^[a-zA-Z0-9_-]{1,220}$
+// Fields:
+//   - id: string (required, immutable on update, must equal document ID, 1..220 chars)
+//   - title: string (required, 1..200 chars) - Post headline
+//   - game: string (required, enum: 'MSFS' | 'FiveM' | 'General')
+//   - tag: string (required, enum: 'Devlog' | 'Release' | 'Update' | 'Showcase' | 'Announcement')
+//   - pinned: bool (required) - Pins post to top of forum feed
+//   - authorName: string (required, 1..80 chars) - Public display name (no PII)
+//   - authorAvatar: string (required; '' or http(s) URL <= 2048 chars or safe relative path <= 300 chars)
+//   - authorRole: string (required, 1..50 chars) - Display role badge (not an authorization claim)
+//   - coverImage: string (required; '' or valid image source)
+//   - youtubeUrl: string (required; '' or valid YouTube http(s) URL <= 500 chars)
+//   - content: string (required, 1..40000 chars) - Localized [en]/[pt-br] HTML body
+//   - likes: int (required, 0..1000000; community updates increment by +1 only)
+//   - comments: list<map> (required, 0..200 items; append-only on community comment updates)
+//       Each comment map:
+//         - id: string (required, 2..64 chars, matches ^c-[a-zA-Z0-9_-]+$)
+//         - authorName: string (required, 1..80 chars)
+//         - authorAvatar: string (required; '' or valid avatar URL / safe relative path)
+//         - content: string (required, 1..2000 chars)
+//         - createdAt: string (required, ISO 8601 date string, 20..40 chars)
+//   - createdAt: string (required, ISO 8601 date string, 20..40 chars)
+//
+// SECURITY ARCHITECTURE NOTE:
+//   Browser clients currently use Clerk (@clerk/react) for display identity only and
+//   do NOT yet exchange Clerk sessions for Firebase Auth tokens (request.auth == null).
+//   These prototype rules enforce the strictest possible schema, type, enum, length,
+//   URL, and structural invariants compatible with src/lib/store.js today.
+//   Once Clerk-to-Firebase Custom Token auth is implemented, gate admin writes/deletes
+//   with isAdmin() and forum likes/comments with isAuthenticated() as marked below.
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the user is authenticated with Firebase Auth
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if the user has a trusted admin custom claim (NEVER trust document fields)
+    function isAdmin() {
+      return isAuthenticated() &&
+        (request.auth.token.admin == true || request.auth.token.role == 'admin');
+    }
+
+    // Check if user owns the resource (for user-owned documents)
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Verify UID hasn't been tampered with on create
+    function uidUnchanged() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == request.auth.uid;
+    }
+
+    // Ensure uid field is not modified on update
+    function uidNotModified() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == resource.data.uid;
+    }
+
+    // Validate required fields exist
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    // Validate that the document contains only the allowed fields
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // Validate that immutable fields have not changed on update
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    // Validate string length on a top-level field
+    function validStringLength(field, minLen, maxLen) {
+      return request.resource.data[field] is string &&
+        request.resource.data[field].size() >= minLen &&
+        request.resource.data[field].size() <= maxLen;
+    }
+
+    // Validate optional string (if present, must be string and within length)
+    function isValidOptionalString(field, minLen, maxLen) {
+      return !(field in request.resource.data) ||
+        (request.resource.data[field] is string &&
+         request.resource.data[field].size() >= minLen &&
+         request.resource.data[field].size() <= maxLen);
+    }
+
+    // Validate that a list is a list and enforces size limits
+    function isValidList(listVal, maxSize) {
+      return listVal is list && listVal.size() <= maxSize;
+    }
+
+    // Validate that a map contains only allowed keys
+    function isValidMap(mapData, allowedKeys) {
+      return mapData is map && mapData.keys().hasOnly(allowedKeys);
+    }
+
+    // Validate slug / document ID format (accommodates slugified titles up to 200 chars + suffix)
+    function isValidId(id) {
+      return id is string &&
+        id.size() >= 1 &&
+        id.size() <= 220 &&
+        id.matches("^[a-zA-Z0-9_-]+$");
+    }
+
+    // Validate HTTP(S) URL format with length bound (blocks javascript:, data:, whitespace)
+    function isValidUrl(url) {
+      return url is string &&
+        url.size() >= 8 &&
+        url.size() <= 2048 &&
+        (url.matches("^https://[^\\s]+$") || url.matches("^http://[^\\s]+$"));
+    }
+
+    // Validate YouTube URL format (optional video embeds)
+    function isValidYoutubeUrl(url) {
+      return url is string &&
+        url.size() >= 15 &&
+        url.size() <= 500 &&
+        url.matches("^https?://(www\\.|m\\.)?(youtube\\.com|youtu\\.be|youtube-nocookie\\.com)/[^\\s]+$");
+    }
+
+    // Validate safe site-relative asset path (blocks protocol-relative // and .. traversal)
+    function isValidRelativePath(path) {
+      return path is string &&
+        path.size() >= 2 &&
+        path.size() <= 300 &&
+        path.matches("^/[a-zA-Z0-9._-][a-zA-Z0-9._/-]*$") &&
+        !path.matches(".*\\.\\..*");
+    }
+
+    // Helper for base64 raster data URL parts (blocks SVG/HTML XSS data URLs)
+    function isValidBase64ImageParts(parts) {
+      return parts.size() == 2 &&
+        parts[0].matches("^data:image/(png|jpeg|jpg|webp|gif);base64$") &&
+        parts[1].size() >= 4;
+    }
+
+    // Validate compressed inline raster image data URL (fallback from src/lib/upload.js)
+    function isValidDataImageUrl(val) {
+      return val is string &&
+        val.size() >= 26 &&
+        val.size() <= 250000 &&
+        val[0:11] == 'data:image/' &&
+        isValidBase64ImageParts(val.split(','));
+    }
+
+    // Validate image source for product/post media (HTTP(S), safe relative path, or raster data URL)
+    function isValidImageSource(src) {
+      return isValidUrl(src) || isValidRelativePath(src) || isValidDataImageUrl(src);
+    }
+
+    // Validate avatar source (HTTP(S) or safe relative path; no inline base64 needed)
+    function isValidAvatarSource(src) {
+      return isValidUrl(src) || isValidRelativePath(src);
+    }
+
+    // Validate ISO 8601 date string format (YYYY-MM-DDTHH:MM:SS[.sss](Z|±HH:MM))
+    // NOTE: Format-only validation; migrate createdAt to Firestore timestamp for logical date checks.
+    function isValidDateString(dateStr) {
+      return dateStr is string &&
+        dateStr.size() >= 20 &&
+        dateStr.size() <= 40 &&
+        dateStr.matches("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?(Z|[+-]\\d{2}:\\d{2})$");
+    }
+
+    // ===============================================================
+    // Domain Validators: msfs_products
+    // ===============================================================
+
+    function isValidMediaItem(item) {
+      return isValidMap(item, ['url', 'type']) &&
+        item.keys().hasAll(['url', 'type']) &&
+        item.type == 'image' &&
+        isValidImageSource(item.url);
+    }
+
+    function isValidMediaList(media) {
+      return media is list &&
+        media.size() >= 1 &&
+        media.size() <= 15 &&
+        isValidMediaItem(media[0]) &&
+        (media.size() < 2 || isValidMediaItem(media[1])) &&
+        (media.size() < 3 || isValidMediaItem(media[2])) &&
+        (media.size() < 4 || isValidMediaItem(media[3])) &&
+        (media.size() < 5 || isValidMediaItem(media[4])) &&
+        (media.size() < 6 || isValidMediaItem(media[5])) &&
+        (media.size() < 7 || isValidMediaItem(media[6])) &&
+        (media.size() < 8 || isValidMediaItem(media[7])) &&
+        (media.size() < 9 || isValidMediaItem(media[8])) &&
+        (media.size() < 10 || isValidMediaItem(media[9])) &&
+        (media.size() < 11 || isValidMediaItem(media[10])) &&
+        (media.size() < 12 || isValidMediaItem(media[11])) &&
+        (media.size() < 13 || isValidMediaItem(media[12])) &&
+        (media.size() < 14 || isValidMediaItem(media[13])) &&
+        (media.size() < 15 || isValidMediaItem(media[14]));
+    }
+
+    function isValidMsfsProduct(data, productId) {
+      return isValidId(productId) &&
+        hasOnlyAllowedFields([
+          'id',
+          'name',
+          'category',
+          'simulatorVersion',
+          'isFree',
+          'hasMarketplaceTag',
+          'priceUSD',
+          'downloadUrl',
+          'marketplaceSearch',
+          'youtubeUrl',
+          'image',
+          'media',
+          'description',
+          'createdAt'
+        ]) &&
+        hasRequiredFields([
+          'id',
+          'name',
+          'category',
+          'simulatorVersion',
+          'isFree',
+          'hasMarketplaceTag',
+          'priceUSD',
+          'downloadUrl',
+          'marketplaceSearch',
+          'image',
+          'media',
+          'description',
+          'createdAt'
+        ]) &&
+        data.id is string && data.id == productId &&
+        validStringLength('name', 1, 160) &&
+        data.category is string &&
+          data.category in ['Airports', 'Scenery', 'Aircraft', 'Liveries', 'Utilities'] &&
+        validStringLength('simulatorVersion', 1, 60) &&
+        data.isFree is bool &&
+        data.hasMarketplaceTag is bool &&
+        data.priceUSD is number && data.priceUSD >= 0 && data.priceUSD <= 10000 &&
+        (!data.isFree || data.priceUSD == 0) &&
+        data.downloadUrl is string &&
+          (data.downloadUrl == '' || (data.isFree && isValidUrl(data.downloadUrl))) &&
+        validStringLength('marketplaceSearch', 0, 150) &&
+        isValidOptionalString('youtubeUrl', 0, 500) &&
+        (!('youtubeUrl' in data) ||
+          data.youtubeUrl == '' || isValidYoutubeUrl(data.youtubeUrl)) &&
+        isValidImageSource(data.image) &&
+        isValidMediaList(data.media) &&
+        validStringLength('description', 0, 30000) &&
+        isValidDateString(data.createdAt);
+    }
+
+    // ===============================================================
+    // Domain Validators: forum_posts
+    // ===============================================================
+
+    function isValidComment(c) {
+      return isValidMap(c, ['id', 'authorName', 'authorAvatar', 'content', 'createdAt']) &&
+        c.keys().hasAll(['id', 'authorName', 'authorAvatar', 'content', 'createdAt']) &&
+        c.id is string && c.id.size() >= 2 && c.id.size() <= 64 &&
+        c.id.matches("^c-[a-zA-Z0-9_-]+$") &&
+        c.authorName is string && c.authorName.size() >= 1 && c.authorName.size() <= 80 &&
+        c.authorAvatar is string && (c.authorAvatar == '' || isValidAvatarSource(c.authorAvatar)) &&
+        c.content is string && c.content.size() >= 1 && c.content.size() <= 2000 &&
+        isValidDateString(c.createdAt);
+    }
+
+    function isValidBoundedCommentList(comments) {
+      return comments is list &&
+        comments.size() <= 10 &&
+        (comments.size() < 1 || isValidComment(comments[0])) &&
+        (comments.size() < 2 || isValidComment(comments[1])) &&
+        (comments.size() < 3 || isValidComment(comments[2])) &&
+        (comments.size() < 4 || isValidComment(comments[3])) &&
+        (comments.size() < 5 || isValidComment(comments[4])) &&
+        (comments.size() < 6 || isValidComment(comments[5])) &&
+        (comments.size() < 7 || isValidComment(comments[6])) &&
+        (comments.size() < 8 || isValidComment(comments[7])) &&
+        (comments.size() < 9 || isValidComment(comments[8])) &&
+        (comments.size() < 10 || isValidComment(comments[9]));
+    }
+
+    function isValidForumPost(data, postId) {
+      return isValidId(postId) &&
+        hasOnlyAllowedFields([
+          'id',
+          'title',
+          'game',
+          'tag',
+          'pinned',
+          'authorName',
+          'authorAvatar',
+          'authorRole',
+          'coverImage',
+          'youtubeUrl',
+          'content',
+          'likes',
+          'comments',
+          'createdAt'
+        ]) &&
+        hasRequiredFields([
+          'id',
+          'title',
+          'game',
+          'tag',
+          'pinned',
+          'authorName',
+          'authorAvatar',
+          'authorRole',
+          'coverImage',
+          'youtubeUrl',
+          'content',
+          'likes',
+          'comments',
+          'createdAt'
+        ]) &&
+        data.id is string && data.id == postId &&
+        validStringLength('title', 1, 200) &&
+        data.game is string && data.game in ['MSFS', 'FiveM', 'General'] &&
+        data.tag is string &&
+          data.tag in ['Devlog', 'Release', 'Update', 'Showcase', 'Announcement'] &&
+        data.pinned is bool &&
+        validStringLength('authorName', 1, 80) &&
+        data.authorAvatar is string &&
+          (data.authorAvatar == '' || isValidAvatarSource(data.authorAvatar)) &&
+        validStringLength('authorRole', 1, 50) &&
+        data.coverImage is string &&
+          (data.coverImage == '' || isValidImageSource(data.coverImage)) &&
+        data.youtubeUrl is string &&
+          (data.youtubeUrl == '' || isValidYoutubeUrl(data.youtubeUrl)) &&
+        validStringLength('content', 1, 40000) &&
+        data.likes is int && data.likes >= 0 && data.likes <= 1000000 &&
+        isValidList(data.comments, 200) &&
+        isValidDateString(data.createdAt);
+    }
+
+    // Community like update: strictly +1 increment with no other fields modified
+    function isValidLikeIncrement() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes']) &&
+        resource.data.likes is int &&
+        request.resource.data.likes is int &&
+        request.resource.data.likes == resource.data.likes + 1 &&
+        request.resource.data.likes <= 1000000;
+    }
+
+    // Community comment update: strictly append-only (1 validated comment), prior comments immutable
+    function isValidCommentAppend() {
+      let prev = resource.data.comments;
+      let next = request.resource.data.comments;
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['comments']) &&
+        prev is list &&
+        next is list &&
+        next.size() == prev.size() + 1 &&
+        next.size() <= 200 &&
+        (prev.size() == 0 || next[0 : prev.size()] == prev) &&
+        isValidComment(next[next.size() - 1]);
+    }
+
+    // Admin post edit: preserves immutable ID and ensures comments are either untouched or fully validated
+    function isValidForumPostAdminUpdate() {
+      return areImmutableFieldsUnchanged(['id']) &&
+        (
+          request.resource.data.comments == resource.data.comments ||
+          isValidBoundedCommentList(request.resource.data.comments)
+        );
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // Flight Simulator (MSFS) Product Catalog (public, zero PII)
+    match /msfs_products/{productId} {
+      allow read: if true;
+
+      // HARDENING: Prefix create, update, and delete with `isAdmin() &&`
+      // once Clerk-to-Firebase Custom Token auth is implemented.
+      allow create: if isValidMsfsProduct(request.resource.data, productId);
+      allow update: if isValidMsfsProduct(request.resource.data, productId) &&
+        areImmutableFieldsUnchanged(['id']);
+      allow delete: if isValidId(productId);
+    }
+
+    // Development Forum Posts (public, zero PII)
+    match /forum_posts/{postId} {
+      allow read: if true;
+
+      // HARDENING:
+      // - Prefix create and delete with `isAdmin() &&` once Firebase Auth is wired up.
+      // - Gate isValidForumPostAdminUpdate() with `isAdmin() &&`, and gate
+      //   isValidLikeIncrement() / isValidCommentAppend() with `isAuthenticated() &&`.
+      allow create: if isValidForumPost(request.resource.data, postId) &&
+        isValidBoundedCommentList(request.resource.data.comments);
+
+      allow update: if isValidForumPost(request.resource.data, postId) &&
+        (
+          isValidLikeIncrement() ||
+          isValidCommentAppend() ||
+          isValidForumPostAdminUpdate()
+        );
+
+      allow delete: if isValidId(postId);
+    }
+
+    // ===============================================================
+    // Default Deny All Other Collections & Subcollections
+    // ===============================================================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

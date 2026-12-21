@@ -4,6 +4,8 @@ import CurrencySelector from "@/components/CurrencySelector";
 
 const partnerLogos = [
   { src: "/na-studios.svg", alt: "NA Studios", h: "h-20 md:h-24" },
+  { src: "/na_msfs.webp", alt: "Microsoft Flight Simulator 2024", h: "h-16 md:h-20" },
+  { src: "/tebex.svg", alt: "Tebex", h: "h-14 md:h-16", href: "https://www.tebex.io/" },
   { src: "/mri.png", alt: "MRI", h: "h-28 md:h-32", href: "https://www.mriqbox.com.br/" },
   { src: "/LogoSC.svg", alt: "Logo SC", h: "h-20 md:h-24", href: "https://www.youtube.com/@StepClimbSC" },
   { src: "/logo-orus.png", alt: "Orus", h: "h-24 md:h-28", href: "https://orustech.com/" },
@@ -13,13 +15,15 @@ const partnerLogos = [
 // Repeat logos to ensure the track is wide enough to scroll seamlessly
 const carouselLogos = [...partnerLogos, ...partnerLogos, ...partnerLogos, ...partnerLogos];
 
-export default function Footer({ lang = "en", dict = {}, currencyCode = "USD" }) {
+export default function Footer({ lang = "en", dict = {} }) {
   const footerColumns = [
     {
       title: dict.cols?.pages || "Pages",
       links: [
         { label: dict.links?.home || "Home", href: `/${lang}` },
-        { label: dict.links?.products || "Products", href: `/${lang}/scripts` },
+        { label: "Flight Simulator", href: `/${lang}/flight-simulator` },
+        { label: "FiveM", href: `/${lang}/scripts` },
+        { label: lang === "pt-br" ? "Fórum" : "Forum", href: `/${lang}/forum` },
         { label: dict.links?.cart || "Cart", href: `/${lang}/cart` },
       ],
     },
@@ -129,7 +133,7 @@ export default function Footer({ lang = "en", dict = {}, currencyCode = "USD" })
 
               <div className="mt-5">
                 <p style={{ color: "rgba(255,255,255,0.3)", fontSize: 11, marginBottom: 6 }}>{dict.currency || "Currency:"}</p>
-                <CurrencySelector initialCurrencyCode={currencyCode} />
+                <CurrencySelector />
               </div>
             </div>
 

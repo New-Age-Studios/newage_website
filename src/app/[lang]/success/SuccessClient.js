@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { useSearchParams } from "next/navigation";
 import { CheckCircle, Download, ShoppingCart } from "lucide-react";
 import { FaDiscord } from "react-icons/fa";
 import Link from "next/link";
-import { logout } from "@/app/actions/cart";
+import { logout } from "@/lib/cart-client";
 
 function Confetti() {
   const canvasRef = useRef(null);
@@ -81,7 +82,15 @@ function Confetti() {
   );
 }
 
-export default function SuccessClient({ lang, t, transactionId }) {
+export default function SuccessClient({ lang, t }) {
+  const searchParams = useSearchParams();
+  const transactionId =
+    searchParams?.get("txn-id") ||
+    searchParams?.get("tbx-id") ||
+    searchParams?.get("txnId") ||
+    searchParams?.get("transaction_id") ||
+    null;
+
   useEffect(() => {
     logout().then(() => {
       window.dispatchEvent(new Event("cart-updated"));

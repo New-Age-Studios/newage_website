@@ -1,7 +1,10 @@
 {
   "navbar": {
     "home": "Home",
-    "products": "Products",
+    "flightSimulator": "Flight Simulator",
+    "fivem": "FiveM",
+    "products": "FiveM",
+    "forum": "Forum",
     "showcase": "Showcase",
     "docs": "Docs",
     "support": "Support",
@@ -10,24 +13,26 @@
     "login": "Login with FiveM"
   },
   "home": {
-    "badge": "NEW AGE STUDIOS — FIVEM MAPPING",
-    "title_part1": "Transform the ",
-    "title_part2": "vibe of your ",
-    "title_highlight": "server",
-    "subtitle": "The studio focused on bringing maximum immersion, visual quality, and high performance to revolutionize the world of FiveM Roleplay.",
-    "explore_btn": "EXPLORE PRODUCTS",
+    "badge": "NEW AGE STUDIOS — FLIGHT SIMULATOR & FIVEM",
+    "title_part1": "Elevating the standard ",
+    "title_part2": "of your simulation ",
+    "title_highlight": "worlds",
+    "subtitle": "Development studio crafting ultra-detailed airports and sceneries for Microsoft Flight Simulator, alongside high-performance custom maps and scripts for FiveM.",
+    "explore_msfs_btn": "FLIGHT SIMULATOR",
+    "explore_btn": "FIVEM PRODUCTS",
     "join_discord": "JOIN DISCORD",
     "features": {
-      "instant_title": "Instant Delivery",
-      "instant_desc": "Available within minutes in your Cfx.re Portal account.",
-      "updates_title": "Free Updates Forever",
-      "updates_desc": "We promise to never charge you for an update, not even a v2.",
-      "secure_title": "Secure & Performant",
-      "secure_desc": "Low resmon usage, secured events & designed for scale.",
-      "setup_title": "Easy Setup",
-      "setup_desc": "Quick and easy setup, with support available 24/7."
+      "instant_title": "Studio-Grade Detail",
+      "instant_desc": "Authentic 3D modeling, high-resolution PBR materials, and uncompromising immersion.",
+      "updates_title": "Free Updates",
+      "updates_desc": "Continuous evolution across our MSFS Marketplace releases and Cfx.re Portal assets.",
+      "secure_title": "Optimized Performance",
+      "secure_desc": "Carefully tuned LODs for smooth FPS in both Flight Simulator and FiveM.",
+      "setup_title": "Community & Support",
+      "setup_desc": "Active development forum, complete documentation, and 24/7 Discord support."
     },
-    "best_sellers": "Best Sellers",
+    "best_sellers": "FiveM Highlights",
+    "msfs_featured": "Flight Simulator Highlights",
     "free": "FREE",
     "view_all": "View All"
   },
