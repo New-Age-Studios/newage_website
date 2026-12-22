@@ -20,6 +20,64 @@ export function useAppAuth() {
   return useContext(LocalAuthContext);
 }
 
+export const CLERK_DARK_APPEARANCE = {
+  variables: {
+    colorPrimary: "#f97316",
+    colorPrimaryForeground: "#ffffff",
+    colorBackground: "#1b1b1b",
+    colorForeground: "#f5f5f5",
+    colorMuted: "#141414",
+    colorMutedForeground: "#a1a1aa",
+    colorNeutral: "#ffffff",
+    colorInput: "#262626",
+    colorInputForeground: "#ffffff",
+    colorBorder: "rgba(255,255,255,0.12)",
+    colorRing: "rgba(249,115,22,0.4)",
+    colorModalBackdrop: "#000000",
+    borderRadius: "0.75rem",
+  },
+  elements: {
+    card: {
+      backgroundColor: "#1b1b1b",
+      border: "1px solid rgba(255,255,255,0.1)",
+      boxShadow: "0 20px 50px rgba(0,0,0,0.6)",
+    },
+    headerTitle: {
+      color: "#ffffff",
+    },
+    headerSubtitle: {
+      color: "#a1a1aa",
+    },
+    socialButtonsBlockButton: {
+      backgroundColor: "#262626",
+      border: "1px solid rgba(255,255,255,0.14)",
+      color: "#ffffff",
+    },
+    socialButtonsBlockButtonText: {
+      color: "#ffffff",
+      fontWeight: 600,
+    },
+    socialButtonsProviderIcon__github: {
+      filter: "invert(1)",
+    },
+    dividerLine: {
+      backgroundColor: "rgba(255,255,255,0.12)",
+    },
+    dividerText: {
+      color: "#a1a1aa",
+    },
+    formFieldLabel: {
+      color: "#e4e4e7",
+    },
+    footerActionText: {
+      color: "#a1a1aa",
+    },
+    footerActionLink: {
+      color: "#f97316",
+    },
+  },
+};
+
 export default function ClerkProviderWrapper({ children }) {
   const [localUser, setLocalUser] = useState(null);
 
@@ -63,7 +121,10 @@ export default function ClerkProviderWrapper({ children }) {
 
   if (isClerkConfigured) {
     return (
-      <ClerkProvider publishableKey={process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY}>
+      <ClerkProvider
+        publishableKey={process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY}
+        appearance={CLERK_DARK_APPEARANCE}
+      >
         <LocalAuthContext.Provider value={ctxValue}>
           {children}
         </LocalAuthContext.Provider>
