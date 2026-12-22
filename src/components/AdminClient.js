@@ -26,6 +26,7 @@ import {
 import { parseLocalizedDescription } from "@/lib/tebex";
 import ClerkUserWidget from "./ClerkUserWidget";
 import AdminImageUploader from "./AdminImageUploader";
+import AdminAuthGate from "./AdminAuthGate";
 
 const EMPTY_PRODUCT = {
   id: "",
@@ -58,7 +59,15 @@ const EMPTY_POST = {
   contentEn: "",
 };
 
-export default function AdminClient({
+export default function AdminClient(props) {
+  return (
+    <AdminAuthGate lang={props.lang || "pt-br"}>
+      <AdminDashboard {...props} />
+    </AdminAuthGate>
+  );
+}
+
+function AdminDashboard({
   initialProducts = [],
   initialPosts = [],
   firebaseActive = false,
@@ -222,6 +231,38 @@ export default function AdminClient({
 
   return (
     <div>
+      <div className="mb-8">
+        <div
+          className="inline-flex items-center gap-2 px-3 py-1 rounded-full mb-3"
+          style={{
+            background: "rgba(249,115,22,0.12)",
+            border: "1px solid rgba(249,115,22,0.25)",
+          }}
+        >
+          <Shield size={13} className="text-[#f97316]" />
+          <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#f97316]">
+            New Age Studios — Admin
+          </span>
+        </div>
+        <h1
+          style={{
+            fontSize: "clamp(1.75rem, 3vw, 2.25rem)",
+            fontWeight: 800,
+            color: "#f2f2f2",
+            fontFamily: "'Barlow', sans-serif",
+          }}
+        >
+          {isPt
+            ? "Painel de Gerenciamento (MSFS & Fórum)"
+            : "Management Dashboard (MSFS & Forum)"}
+        </h1>
+        <p className="text-xs sm:text-sm text-white/45 mt-1">
+          {isPt
+            ? "Gerencie manualmente os produtos de Flight Simulator (Marketplace MSFS e Downloads Free) e publique atualizações no Fórum de Desenvolvimento."
+            : "Manually manage Flight Simulator products (Marketplace MSFS & Free Downloads) and publish updates to the Development Forum."}
+        </p>
+      </div>
+
       {/* Top Status & Auth Bar */}
       <div
         className="rounded-2xl p-5 mb-8 flex flex-col md:flex-row md:items-center justify-between gap-4"
