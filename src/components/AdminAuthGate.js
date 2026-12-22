@@ -11,6 +11,9 @@ import {
   Loader2,
   Shield,
   KeyRound,
+  Plane,
+  MessageSquareCode,
+  Globe,
 } from "lucide-react";
 import { isClerkConfigured, useAppAuth } from "./ClerkProviderWrapper";
 import { assetPath } from "@/lib/base-path";
@@ -58,6 +61,213 @@ function checkIsAdminUser(user) {
   return false;
 }
 
+function AdminPortalShell({ lang, children }) {
+  const isPt = lang === "pt-br";
+  const otherLang = isPt ? "en" : "pt-br";
+  const logoSrc = assetPath("/na-studios.svg");
+
+  return (
+    <div
+      className="min-h-screen w-full grid lg:grid-cols-[44%_56%] relative overflow-hidden"
+      style={{ background: "#0c0c0d", color: "#f5f5f7" }}
+    >
+      {/* Left Studio Brand Canvas (Desktop) */}
+      <aside
+        className="hidden lg:flex flex-col justify-between p-12 xl:p-16 relative overflow-hidden"
+        style={{
+          background:
+            "radial-gradient(circle at 18% 18%, rgba(249,115,22,0.16) 0%, rgba(249,115,22,0.04) 36%, transparent 68%), #101012",
+          borderRight: "1px solid rgba(255,255,255,0.07)",
+        }}
+      >
+        {/* Subtle aeronautical coordinate grid */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 opacity-[0.22]"
+          style={{
+            backgroundImage:
+              "linear-gradient(rgba(255,255,255,0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.05) 1px, transparent 1px)",
+            backgroundSize: "48px 48px",
+            maskImage:
+              "radial-gradient(ellipse 80% 70% at 30% 35%, #000 20%, transparent 85%)",
+          }}
+        />
+
+        {/* Top Brand Mark */}
+        <div className="relative z-10 flex items-center justify-between">
+          <Link
+            href={`/${lang}/`}
+            className="inline-flex items-center gap-3 group"
+          >
+            <img
+              src={logoSrc}
+              alt="New Age Studios"
+              className="h-9 w-auto object-contain transition-opacity group-hover:opacity-90"
+              style={{ filter: "brightness(0) invert(1)" }}
+            />
+          </Link>
+          <span
+            className="text-[11px] font-mono uppercase tracking-[0.18em] px-2.5 py-1 rounded-md"
+            style={{
+              background: "rgba(249,115,22,0.1)",
+              color: "#fb923c",
+              border: "1px solid rgba(249,115,22,0.22)",
+            }}
+          >
+            Studio Ops
+          </span>
+        </div>
+
+        {/* Center Thesis */}
+        <div className="relative z-10 max-w-md my-auto py-12">
+          <div className="inline-flex items-center gap-2 mb-5">
+            <span className="w-2 h-2 rounded-full bg-[#f97316]" />
+            <span className="text-[11px] font-mono uppercase tracking-[0.2em] text-white/50">
+              MSFS 2024 · FIVEM · FIRESTORE
+            </span>
+          </div>
+
+          <h2
+            className="text-4xl xl:text-[2.65rem] font-extrabold text-white leading-[1.08] tracking-tight mb-4"
+            style={{ fontFamily: "'Barlow', sans-serif" }}
+          >
+            {isPt ? (
+              <>
+                Centro de controle da{" "}
+                <span className="text-[#f97316]">New Age Studios</span>.
+              </>
+            ) : (
+              <>
+                <span className="text-[#f97316]">New Age Studios</span>{" "}
+                control center.
+              </>
+            )}
+          </h2>
+
+          <p className="text-sm text-white/55 leading-relaxed mb-10">
+            {isPt
+              ? "Publique cenários do Microsoft Flight Simulator, gerencie downloads exclusivos da comunidade e atualize o fórum de desenvolvimento em tempo real."
+              : "Publish Microsoft Flight Simulator sceneries, manage free community downloads, and post live updates to the development forum."}
+          </p>
+
+          {/* Compact real capability list */}
+          <div className="flex flex-col gap-3.5">
+            <div
+              className="flex items-start gap-3.5 p-4 rounded-xl"
+              style={{
+                background: "rgba(255,255,255,0.025)",
+                border: "1px solid rgba(255,255,255,0.06)",
+              }}
+            >
+              <div
+                className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 mt-0.5"
+                style={{
+                  background: "rgba(249,115,22,0.12)",
+                  color: "#f97316",
+                }}
+              >
+                <Plane size={17} />
+              </div>
+              <div>
+                <p className="text-sm font-bold text-white">
+                  {isPt ? "Catálogo Flight Simulator" : "Flight Simulator Catalog"}
+                </p>
+                <p className="text-xs text-white/45 mt-0.5 leading-relaxed">
+                  {isPt
+                    ? "Produtos Marketplace MSFS, tags oficiais e downloads gratuitos com verificação do Discord."
+                    : "In-sim Marketplace listings, official badges, and Discord-gated free releases."}
+                </p>
+              </div>
+            </div>
+
+            <div
+              className="flex items-start gap-3.5 p-4 rounded-xl"
+              style={{
+                background: "rgba(255,255,255,0.025)",
+                border: "1px solid rgba(255,255,255,0.06)",
+              }}
+            >
+              <div
+                className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 mt-0.5"
+                style={{
+                  background: "rgba(249,115,22,0.12)",
+                  color: "#f97316",
+                }}
+              >
+                <MessageSquareCode size={17} />
+              </div>
+              <div>
+                <p className="text-sm font-bold text-white">
+                  {isPt ? "Fórum & Devlogs" : "Forum & Devlogs"}
+                </p>
+                <p className="text-xs text-white/45 mt-0.5 leading-relaxed">
+                  {isPt
+                    ? "Postagens de progresso sincronizadas instantaneamente com o Firebase Firestore."
+                    : "Development progress posts synced live through Firebase Firestore."}
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Bottom Legal / Status Line */}
+        <div className="relative z-10 flex items-center justify-between text-xs text-white/35 pt-6 border-t border-white/[0.06]">
+          <span>© {new Date().getFullYear()} New Age Studios</span>
+          <span className="font-mono text-[11px] text-white/40">
+            ADMIN PORTAL
+          </span>
+        </div>
+      </aside>
+
+      {/* Right Auth Workspace */}
+      <main className="flex flex-col min-h-screen relative">
+        {/* Minimal Floating Header Controls (Back + Language) */}
+        <div className="w-full px-6 sm:px-10 pt-6 flex items-center justify-between">
+          <div className="flex items-center gap-4">
+            <Link href={`/${lang}/`} className="lg:hidden">
+              <img
+                src={logoSrc}
+                alt="New Age Studios"
+                className="h-7 w-auto object-contain"
+                style={{ filter: "brightness(0) invert(1)" }}
+              />
+            </Link>
+            <Link
+              href={`/${lang}/`}
+              className="inline-flex items-center gap-2 text-xs font-semibold text-white/55 hover:text-white transition-colors px-3 py-1.5 rounded-lg hover:bg-white/[0.05]"
+            >
+              <ArrowLeft size={14} />
+              <span>{isPt ? "Voltar ao site" : "Back to site"}</span>
+            </Link>
+          </div>
+
+          <Link
+            href={`/${otherLang}/admin/`}
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-white/55 hover:text-white transition-colors px-3 py-1.5 rounded-lg border border-white/[0.08] hover:border-white/20 bg-white/[0.02]"
+          >
+            <Globe size={13} />
+            <span>{isPt ? "EN" : "PT"}</span>
+          </Link>
+        </div>
+
+        {/* Centered Auth Card Area */}
+        <div className="flex-1 flex flex-col items-center justify-center px-6 py-10">
+          <div className="w-full max-w-[420px]">{children}</div>
+        </div>
+
+        {/* Subtle Bottom Security Caption */}
+        <div className="w-full px-6 pb-6 text-center">
+          <p className="text-[11px] text-white/30">
+            {isPt
+              ? "Área restrita a administradores autorizados da New Age Studios."
+              : "Restricted to authorized New Age Studios administrators."}
+          </p>
+        </div>
+      </main>
+    </div>
+  );
+}
+
 function ClerkAdminGate({ lang, children }) {
   const isPt = lang === "pt-br";
   const { isLoaded, isSignedIn, user } = useUser();
@@ -65,67 +275,69 @@ function ClerkAdminGate({ lang, children }) {
 
   if (!isLoaded) {
     return (
-      <div className="min-h-[70vh] flex items-center justify-center px-6">
+      <AdminPortalShell lang={lang}>
         <div
-          className="rounded-2xl p-8 flex flex-col items-center gap-3 text-center max-w-sm w-full"
+          className="rounded-2xl p-10 flex flex-col items-center gap-4 text-center"
           style={{
-            background: "#191919",
+            background: "#151517",
             border: "1px solid rgba(255,255,255,0.08)",
           }}
         >
-          <Loader2 size={28} className="text-[#f97316] animate-spin" />
-          <p className="text-sm font-semibold text-white/75">
-            {isPt ? "Verificando autenticação..." : "Checking authentication..."}
-          </p>
+          <div
+            className="w-12 h-12 rounded-xl flex items-center justify-center"
+            style={{ background: "rgba(249,115,22,0.12)" }}
+          >
+            <Loader2 size={24} className="text-[#f97316] animate-spin" />
+          </div>
+          <div>
+            <p className="text-sm font-bold text-white">
+              {isPt ? "Verificando sessão..." : "Checking session..."}
+            </p>
+            <p className="text-xs text-white/45 mt-1">
+              {isPt
+                ? "Conectando ao provedor de autenticação."
+                : "Connecting to authentication provider."}
+            </p>
+          </div>
         </div>
-      </div>
+      </AdminPortalShell>
     );
   }
 
   if (!isSignedIn) {
     return (
-      <div className="min-h-[75vh] flex flex-col items-center justify-center px-4 py-10">
-        <div className="text-center mb-6 max-w-md">
+      <AdminPortalShell lang={lang}>
+        <div className="mb-6">
           <div
-            className="inline-flex items-center gap-2 px-3 py-1 rounded-full mb-3"
+            className="inline-flex items-center gap-2 px-3 py-1 rounded-full mb-3.5"
             style={{
               background: "rgba(249,115,22,0.12)",
               border: "1px solid rgba(249,115,22,0.25)",
             }}
           >
-            <Lock size={13} className="text-[#f97316]" />
-            <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#f97316]">
-              New Age Studios — Admin
+            <Lock size={12} className="text-[#f97316]" />
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[#fb923c]">
+              {isPt ? "Autenticação Obrigatória" : "Authentication Required"}
             </span>
           </div>
+
           <h1
-            className="text-2xl sm:text-3xl font-extrabold text-white"
+            className="text-3xl font-extrabold text-white tracking-tight"
             style={{ fontFamily: "'Barlow', sans-serif" }}
           >
-            {isPt ? "Acesso Restrito" : "Restricted Access"}
+            {isPt ? "Acessar Painel Admin" : "Sign in to Admin"}
           </h1>
-          <p className="text-xs sm:text-sm text-white/50 mt-1.5">
+          <p className="text-sm text-white/50 mt-1.5 leading-relaxed">
             {isPt
-              ? "Faça login com sua conta de administrador para acessar o painel de gerenciamento."
-              : "Sign in with your administrator account to access the management dashboard."}
+              ? "Entre com sua conta autorizada para gerenciar o catálogo e o fórum."
+              : "Sign in with your authorized account to manage the catalog and forum."}
           </p>
         </div>
 
         <div className="w-full flex justify-center">
-          <SignIn
-            routing="hash"
-            fallbackRedirectUrl={adminUrl}
-          />
+          <SignIn routing="hash" fallbackRedirectUrl={adminUrl} />
         </div>
-
-        <Link
-          href={`/${lang}/`}
-          className="mt-6 inline-flex items-center gap-2 text-xs font-semibold text-white/45 hover:text-white transition-colors"
-        >
-          <ArrowLeft size={14} />
-          {isPt ? "Voltar para o site" : "Back to website"}
-        </Link>
-      </div>
+      </AdminPortalShell>
     );
   }
 
@@ -138,12 +350,13 @@ function ClerkAdminGate({ lang, children }) {
       "";
 
     return (
-      <div className="min-h-[70vh] flex items-center justify-center px-6 py-10">
+      <AdminPortalShell lang={lang}>
         <div
-          className="rounded-2xl p-8 max-w-md w-full text-center"
+          className="rounded-2xl p-8 text-center"
           style={{
-            background: "#191919",
-            border: "1px solid rgba(239,68,68,0.28)",
+            background: "#151517",
+            border: "1px solid rgba(239,68,68,0.26)",
+            boxShadow: "0 24px 64px rgba(0,0,0,0.55)",
           }}
         >
           <div
@@ -165,53 +378,45 @@ function ClerkAdminGate({ lang, children }) {
 
           <p className="text-sm text-white/60 leading-relaxed">
             {isPt
-              ? "Sua conta está autenticada, mas não possui permissão de administrador."
-              : "Your account is signed in, but does not have administrator permissions."}
+              ? "Esta conta está autenticada, mas não tem permissão de administrador."
+              : "This account is signed in, but does not have administrator permission."}
           </p>
 
           {email && (
-            <div className="mt-4 px-3.5 py-2 rounded-xl bg-black/40 border border-white/10 text-xs font-mono text-white/80 break-all">
+            <div className="mt-4 px-3.5 py-2.5 rounded-xl bg-black/40 border border-white/10 text-xs font-mono text-white/85 break-all">
               {email}
             </div>
           )}
 
-          <div className="mt-5 p-4 rounded-xl bg-white/[0.03] border border-white/10 text-left text-xs text-white/55 leading-relaxed">
-            <p className="font-bold text-white/80 mb-1 flex items-center gap-1.5">
+          <div className="mt-5 p-4 rounded-xl bg-white/[0.025] border border-white/[0.08] text-left text-xs text-white/55 leading-relaxed">
+            <p className="font-bold text-white/85 mb-1.5 flex items-center gap-1.5">
               <KeyRound size={13} className="text-[#f97316]" />
-              {isPt ? "Como liberar acesso admin:" : "How to grant admin access:"}
+              {isPt ? "Como autorizar esta conta:" : "How to authorize this account:"}
             </p>
             <p>
               {isPt ? (
                 <>
-                  No painel do Clerk, abra{" "}
-                  <strong className="text-white/85">
+                  No Clerk Dashboard, abra{" "}
+                  <strong className="text-white/90">
                     Users → sua conta → Metadata → Public metadata
                   </strong>{" "}
-                  e adicione{" "}
+                  e salve{" "}
                   <code className="px-1.5 py-0.5 rounded bg-black/50 text-orange-400">
-                    {"{\"role\": \"admin\"}"}
+                    {'{"role": "admin"}'}
                   </code>{" "}
-                  (ou adicione este e-mail ao secret{" "}
-                  <code className="px-1.5 py-0.5 rounded bg-black/50 text-orange-400">
-                    NEXT_PUBLIC_ADMIN_EMAILS
-                  </code>
-                  ).
+                  — depois atualize esta página.
                 </>
               ) : (
                 <>
-                  In the Clerk Dashboard, go to{" "}
-                  <strong className="text-white/85">
+                  In the Clerk Dashboard, open{" "}
+                  <strong className="text-white/90">
                     Users → your account → Metadata → Public metadata
                   </strong>{" "}
-                  and set{" "}
+                  and save{" "}
                   <code className="px-1.5 py-0.5 rounded bg-black/50 text-orange-400">
-                    {"{\"role\": \"admin\"}"}
+                    {'{"role": "admin"}'}
                   </code>{" "}
-                  (or add this email to{" "}
-                  <code className="px-1.5 py-0.5 rounded bg-black/50 text-orange-400">
-                    NEXT_PUBLIC_ADMIN_EMAILS
-                  </code>
-                  ).
+                  — then reload this page.
                 </>
               )}
             </p>
@@ -238,7 +443,7 @@ function ClerkAdminGate({ lang, children }) {
             </Link>
           </div>
         </div>
-      </div>
+      </AdminPortalShell>
     );
   }
 
@@ -260,20 +465,22 @@ function FallbackAdminGate({ lang, children }) {
 
   if (!checked) {
     return (
-      <div className="min-h-[70vh] flex items-center justify-center px-6">
-        <Loader2 size={28} className="text-[#f97316] animate-spin" />
-      </div>
+      <AdminPortalShell lang={lang}>
+        <div className="flex justify-center py-12">
+          <Loader2 size={28} className="text-[#f97316] animate-spin" />
+        </div>
+      </AdminPortalShell>
     );
   }
 
   if (!isLocalhost) {
     return (
-      <div className="min-h-[70vh] flex items-center justify-center px-6 py-10">
+      <AdminPortalShell lang={lang}>
         <div
-          className="rounded-2xl p-8 max-w-md w-full text-center"
+          className="rounded-2xl p-8 text-center"
           style={{
-            background: "#191919",
-            border: "1px solid rgba(249,115,22,0.3)",
+            background: "#151517",
+            border: "1px solid rgba(249,115,22,0.28)",
           }}
         >
           <div
@@ -291,10 +498,10 @@ function FallbackAdminGate({ lang, children }) {
           >
             {isPt ? "Painel Admin Bloqueado" : "Admin Panel Locked"}
           </h1>
-          <p className="text-sm text-white/60 leading-relaxed mb-5">
+          <p className="text-sm text-white/55 leading-relaxed mb-6">
             {isPt
-              ? "O sistema de login (Clerk) ainda não está configurado neste build de produção. Configure o secret NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY no GitHub Actions e publique novamente para habilitar o login seguro."
-              : "Clerk authentication is not configured in this production build yet. Add NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY to GitHub Actions Secrets and redeploy to enable secure login."}
+              ? "Configure o secret NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY no GitHub Actions e publique novamente para habilitar o login seguro."
+              : "Add NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY in GitHub Actions Secrets and redeploy to enable secure login."}
           </p>
           <Link
             href={`/${lang}/`}
@@ -302,37 +509,38 @@ function FallbackAdminGate({ lang, children }) {
             style={{ background: "#f97316" }}
           >
             <ArrowLeft size={14} />
-            {isPt ? "Voltar para o site" : "Back to website"}
+            {isPt ? "Voltar ao site" : "Back to site"}
           </Link>
         </div>
-      </div>
+      </AdminPortalShell>
     );
   }
 
   if (!localAuth.isSignedIn) {
     return (
-      <div className="min-h-[70vh] flex items-center justify-center px-6 py-10">
+      <AdminPortalShell lang={lang}>
         <div
-          className="rounded-2xl p-8 max-w-sm w-full"
+          className="rounded-2xl p-8"
           style={{
-            background: "#191919",
-            border: "1px solid rgba(255,255,255,0.1)",
+            background: "#151517",
+            border: "1px solid rgba(255,255,255,0.09)",
+            boxShadow: "0 24px 64px rgba(0,0,0,0.55)",
           }}
         >
-          <div className="text-center mb-6">
+          <div className="mb-6">
             <div
-              className="w-12 h-12 rounded-2xl mx-auto mb-3 flex items-center justify-center"
+              className="w-11 h-11 rounded-xl mb-4 flex items-center justify-center"
               style={{ background: "rgba(249,115,22,0.12)", color: "#f97316" }}
             >
-              <Shield size={24} />
+              <Shield size={22} />
             </div>
             <h1
-              className="text-xl font-extrabold text-white"
+              className="text-2xl font-extrabold text-white"
               style={{ fontFamily: "'Barlow', sans-serif" }}
             >
-              {isPt ? "Login Local (Desenvolvimento)" : "Local Dev Login"}
+              {isPt ? "Login Local (Dev)" : "Local Dev Sign In"}
             </h1>
-            <p className="text-xs text-white/50 mt-1">
+            <p className="text-xs text-white/50 mt-1 leading-relaxed">
               {isPt
                 ? "Clerk não está configurado no .env.local. Informe seu nome para testar o painel localmente:"
                 : "Clerk is not configured in .env.local. Enter your name to test locally:"}
@@ -344,7 +552,7 @@ function FallbackAdminGate({ lang, children }) {
               e.preventDefault();
               localAuth.signInDemo(nameInput.trim() || "New Age Admin");
             }}
-            className="flex flex-col gap-3"
+            className="flex flex-col gap-3.5"
           >
             <input
               type="text"
@@ -352,18 +560,18 @@ function FallbackAdminGate({ lang, children }) {
               placeholder={isPt ? "Nome do administrador..." : "Admin name..."}
               value={nameInput}
               onChange={(e) => setNameInput(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl text-sm text-white bg-white/5 border border-white/10 outline-none focus:border-[#f97316]"
+              className="w-full px-3.5 py-2.5 rounded-xl text-sm text-white bg-[#1e1e22] border border-white/12 outline-none focus:border-[#f97316]"
             />
             <button
               type="submit"
               className="w-full py-3 rounded-xl text-sm font-bold text-white transition-all hover:brightness-110 cursor-pointer"
               style={{ background: "#f97316" }}
             >
-              {isPt ? "Entrar no Painel Local" : "Sign In Locally"}
+              {isPt ? "Entrar no Painel" : "Enter Dashboard"}
             </button>
           </form>
         </div>
-      </div>
+      </AdminPortalShell>
     );
   }
 

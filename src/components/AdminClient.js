@@ -14,7 +14,10 @@ import {
   Shield,
   Download,
   Pin,
+  ArrowLeft,
+  Globe,
 } from "lucide-react";
+import { assetPath } from "@/lib/base-path";
 import {
   getMsfsProducts,
   getForumPosts,
@@ -229,83 +232,142 @@ function AdminDashboard({
     });
   };
 
-  return (
-    <div>
-      <div className="mb-8">
-        <div
-          className="inline-flex items-center gap-2 px-3 py-1 rounded-full mb-3"
-          style={{
-            background: "rgba(249,115,22,0.12)",
-            border: "1px solid rgba(249,115,22,0.25)",
-          }}
-        >
-          <Shield size={13} className="text-[#f97316]" />
-          <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#f97316]">
-            New Age Studios — Admin
-          </span>
-        </div>
-        <h1
-          style={{
-            fontSize: "clamp(1.75rem, 3vw, 2.25rem)",
-            fontWeight: 800,
-            color: "#f2f2f2",
-            fontFamily: "'Barlow', sans-serif",
-          }}
-        >
-          {isPt
-            ? "Painel de Gerenciamento (MSFS & Fórum)"
-            : "Management Dashboard (MSFS & Forum)"}
-        </h1>
-        <p className="text-xs sm:text-sm text-white/45 mt-1">
-          {isPt
-            ? "Gerencie manualmente os produtos de Flight Simulator (Marketplace MSFS e Downloads Free) e publique atualizações no Fórum de Desenvolvimento."
-            : "Manually manage Flight Simulator products (Marketplace MSFS & Free Downloads) and publish updates to the Development Forum."}
-        </p>
-      </div>
+  const otherLang = isPt ? "en" : "pt-br";
+  const logoSrc = assetPath("/na-studios.svg");
 
-      {/* Top Status & Auth Bar */}
-      <div
-        className="rounded-2xl p-5 mb-8 flex flex-col md:flex-row md:items-center justify-between gap-4"
+  return (
+    <div style={{ background: "#121214", minHeight: "100vh" }}>
+      {/* Dedicated Clean Admin Top Bar (no public navbar/footer clutter) */}
+      <header
+        className="sticky top-0 z-40"
         style={{
-          background: "#191919",
-          border: "1px solid rgba(255,255,255,0.08)",
+          background: "rgba(18,18,20,0.88)",
+          backdropFilter: "blur(12px)",
+          borderBottom: "1px solid rgba(255,255,255,0.07)",
         }}
       >
-        <div className="flex items-center gap-3 flex-wrap">
-          <span
-            className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-xl"
+        <div className="container mx-auto max-w-[1200px] px-6 lg:px-12 h-16 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3.5">
+            <Link href={`/${lang}/`} className="inline-flex items-center">
+              <img
+                src={logoSrc}
+                alt="New Age Studios"
+                className="h-7 w-auto object-contain"
+                style={{ filter: "brightness(0) invert(1)" }}
+              />
+            </Link>
+            <span className="text-white/15">|</span>
+            <span
+              className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-md"
+              style={{
+                background: "rgba(249,115,22,0.12)",
+                color: "#fb923c",
+                border: "1px solid rgba(249,115,22,0.22)",
+              }}
+            >
+              <Shield size={12} />
+              Admin
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2.5 sm:gap-3">
+            <Link
+              href={`/${lang}/flight-simulator/`}
+              className="hidden md:inline-flex items-center gap-1.5 text-xs font-semibold text-white/55 hover:text-white transition-colors px-2.5 py-1.5 rounded-lg hover:bg-white/[0.05]"
+            >
+              <Plane size={13} />
+              MSFS
+            </Link>
+            <Link
+              href={`/${lang}/forum/`}
+              className="hidden md:inline-flex items-center gap-1.5 text-xs font-semibold text-white/55 hover:text-white transition-colors px-2.5 py-1.5 rounded-lg hover:bg-white/[0.05]"
+            >
+              <MessageSquareCode size={13} />
+              {isPt ? "Fórum" : "Forum"}
+            </Link>
+            <Link
+              href={`/${lang}/`}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-white/60 hover:text-white transition-colors px-2.5 py-1.5 rounded-lg hover:bg-white/[0.05]"
+            >
+              <ArrowLeft size={13} />
+              <span className="hidden sm:inline">
+                {isPt ? "Ver site" : "View site"}
+              </span>
+            </Link>
+            <Link
+              href={`/${otherLang}/admin/`}
+              className="inline-flex items-center gap-1 text-xs font-semibold text-white/55 hover:text-white transition-colors px-2.5 py-1.5 rounded-lg border border-white/[0.08] hover:border-white/20"
+            >
+              <Globe size={12} />
+              {isPt ? "EN" : "PT"}
+            </Link>
+            <ClerkUserWidget lang={lang} />
+          </div>
+        </div>
+      </header>
+
+      <div className="container mx-auto max-w-[1200px] px-6 lg:px-12 py-10">
+        <div className="mb-8">
+          <h1
             style={{
-              background: firebaseActive
-                ? "rgba(34,197,94,0.14)"
-                : "rgba(249,115,22,0.14)",
-              color: firebaseActive ? "#4ade80" : "#f97316",
-              border: `1px solid ${
-                firebaseActive
-                  ? "rgba(34,197,94,0.3)"
-                  : "rgba(249,115,22,0.3)"
-              }`,
+              fontSize: "clamp(1.75rem, 3vw, 2.25rem)",
+              fontWeight: 800,
+              color: "#f2f2f2",
+              fontFamily: "'Barlow', sans-serif",
             }}
           >
-            <Database size={13} />
-            {firebaseActive
-              ? storageActive
-                ? "Firebase Firestore + Storage Conectados"
-                : "Firebase Firestore Conectado"
-              : isPt
-              ? "Banco Local Ativo (Pronto p/ Firebase no .env.local)"
-              : "Local Store Active (Ready for Firebase in .env.local)"}
-          </span>
-
-          <span className="text-xs text-white/45 flex items-center gap-1.5">
-            <Shield size={13} className="text-[#f97316]" />
             {isPt
-              ? "FiveM sincronizado automaticamente via API Tebex"
-              : "FiveM synced automatically via Tebex API"}
-          </span>
+              ? "Painel de Gerenciamento (MSFS & Fórum)"
+              : "Management Dashboard (MSFS & Forum)"}
+          </h1>
+          <p className="text-xs sm:text-sm text-white/45 mt-1">
+            {isPt
+              ? "Gerencie manualmente os produtos de Flight Simulator (Marketplace MSFS e Downloads Free) e publique atualizações no Fórum de Desenvolvimento."
+              : "Manually manage Flight Simulator products (Marketplace MSFS & Free Downloads) and publish updates to the Development Forum."}
+          </p>
         </div>
 
-        <ClerkUserWidget lang={lang} />
-      </div>
+        {/* Top Status Bar */}
+        <div
+          className="rounded-2xl p-4 sm:p-5 mb-8 flex flex-col md:flex-row md:items-center justify-between gap-4"
+          style={{
+            background: "#191919",
+            border: "1px solid rgba(255,255,255,0.08)",
+          }}
+        >
+          <div className="flex items-center gap-3 flex-wrap">
+            <span
+              className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-xl"
+              style={{
+                background: firebaseActive
+                  ? "rgba(34,197,94,0.14)"
+                  : "rgba(249,115,22,0.14)",
+                color: firebaseActive ? "#4ade80" : "#f97316",
+                border: `1px solid ${
+                  firebaseActive
+                    ? "rgba(34,197,94,0.3)"
+                    : "rgba(249,115,22,0.3)"
+                }`,
+              }}
+            >
+              <Database size={13} />
+              {firebaseActive
+                ? storageActive
+                  ? "Firebase Firestore + Storage Conectados"
+                  : "Firebase Firestore Conectado"
+                : isPt
+                ? "Banco Local Ativo (Pronto p/ Firebase no .env.local)"
+                : "Local Store Active (Ready for Firebase in .env.local)"}
+            </span>
+
+            <span className="text-xs text-white/45 flex items-center gap-1.5">
+              <Shield size={13} className="text-[#f97316]" />
+              {isPt
+                ? "FiveM sincronizado automaticamente via API Tebex"
+                : "FiveM synced automatically via Tebex API"}
+            </span>
+          </div>
+        </div>
 
       {/* Toast Feedback */}
       {feedback && (
@@ -1048,6 +1110,7 @@ function AdminDashboard({
           </div>
         </div>
       )}
+      </div>
     </div>
   );
 }

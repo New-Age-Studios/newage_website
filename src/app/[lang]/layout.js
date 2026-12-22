@@ -3,6 +3,7 @@ import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import CookieConsent from "@/components/CookieConsent";
 import HtmlLangSync from "@/components/HtmlLangSync";
+import SiteChrome from "@/components/SiteChrome";
 import { getDictionary } from "@/dictionaries";
 import { assetPath, SITE_ORIGIN } from "@/lib/base-path";
 
@@ -43,10 +44,13 @@ export default async function LangLayout({ children, params }) {
   return (
     <>
       <HtmlLangSync lang={lang} />
-      <Navbar lang={lang} dict={dict.navbar} />
-      <div style={{ flex: 1 }}>{children}</div>
-      <Footer lang={lang} dict={dict.footer} />
-      <CookieConsent lang={lang} />
+      <SiteChrome
+        navbar={<Navbar lang={lang} dict={dict.navbar} />}
+        footer={<Footer lang={lang} dict={dict.footer} />}
+        cookieConsent={<CookieConsent lang={lang} />}
+      >
+        {children}
+      </SiteChrome>
     </>
   );
 }

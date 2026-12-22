@@ -16,20 +16,17 @@ export default async function AdminPage({ params }) {
     <div
       style={{
         fontFamily: "'Inter', sans-serif",
-        background: "#141414",
+        background: "#0c0c0d",
         minHeight: "100vh",
-        paddingTop: 80,
       }}
     >
-      <div className="container mx-auto max-w-[1200px] px-6 lg:px-12 py-12">
-        <AdminClient
-          initialProducts={products}
-          initialPosts={posts}
-          firebaseActive={isFirebaseConfigured}
-          storageActive={isFirebaseStorageConfigured}
-          lang={lang}
-        />
-      </div>
+      <AdminClient
+        initialProducts={products}
+        initialPosts={posts}
+        firebaseActive={isFirebaseConfigured}
+        storageActive={isFirebaseStorageConfigured}
+        lang={lang}
+      />
     </div>
   );
 }
