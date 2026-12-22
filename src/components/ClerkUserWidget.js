@@ -5,14 +5,14 @@ import { useUser, SignInButton, UserButton } from "@clerk/react";
 import { useAppAuth, isClerkConfigured } from "./ClerkProviderWrapper";
 import { LogIn, LogOut, User, X } from "lucide-react";
 
-function RealClerkWidget({ lang }) {
+function RealClerkWidget({ lang, label }) {
   const { isSignedIn, user } = useUser();
   const isPt = lang === "pt-br";
 
   if (isSignedIn) {
     return (
       <div className="flex items-center gap-2.5 bg-white/5 border border-white/10 rounded-xl px-3 py-1.5">
-        <UserButton afterSignOutUrl={`/${lang}/forum`} />
+        <UserButton />
         <span className="text-xs font-bold text-white">
           {user?.fullName || user?.username || user?.firstName || "User"}
         </span>
@@ -24,11 +24,11 @@ function RealClerkWidget({ lang }) {
     <SignInButton mode="modal">
       <button
         type="button"
-        className="flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold text-white transition-all hover:brightness-110 active:scale-95 cursor-pointer"
+        className="flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold text-white transition-all hover:brightness-110 active:scale-95 cursor-pointer shrink-0"
         style={{ background: "#f97316" }}
       >
         <LogIn size={14} />
-        {isPt ? "Entrar com Clerk" : "Sign In with Clerk"}
+        {label || (isPt ? "Entrar / Criar conta" : "Sign In / Sign Up")}
       </button>
     </SignInButton>
   );
@@ -57,14 +57,14 @@ export function useResolvedAuth() {
   };
 }
 
-export default function ClerkUserWidget({ lang = "en" }) {
+export default function ClerkUserWidget({ lang = "en", label }) {
   const isPt = lang === "pt-br";
   const localAuth = useAppAuth();
   const [showModal, setShowModal] = useState(false);
   const [nameInput, setNameInput] = useState("");
 
   if (isClerkConfigured) {
-    return <RealClerkWidget lang={lang} />;
+    return <RealClerkWidget lang={lang} label={label} />;
   }
 
   if (localAuth.isSignedIn) {

@@ -10,6 +10,7 @@ import {
   Sparkles,
   Send,
   Calendar,
+  Lock,
 } from "lucide-react";
 import { getForumPosts, likeForumPost, addForumComment } from "@/lib/store";
 import { parseLocalizedDescription } from "@/lib/tebex";
@@ -30,6 +31,7 @@ export default function ForumClient({ initialPosts = [], lang = "en" }) {
   const [expandedComments, setExpandedComments] = useState({});
   const [commentInputs, setCommentInputs] = useState({});
   const [likedIds, setLikedIds] = useState({});
+  const [loading, setLoading] = useState(initialPosts.length === 0);
   const [isPending, startTransition] = useTransition();
   const auth = useResolvedAuth();
 
@@ -38,7 +40,8 @@ export default function ForumClient({ initialPosts = [], lang = "en" }) {
       .then((livePosts) => {
         if (Array.isArray(livePosts)) setPosts(livePosts);
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setLoading(false));
   }, []);
 
   const games = ["All", "MSFS", "FiveM", "General"];
@@ -335,6 +338,7 @@ export default function ForumClient({ initialPosts = [], lang = "en" }) {
                 {/* Comments Section */}
                 {isCommentsOpen && (
                   <div className="mt-5 pt-5 border-t border-white/10 flex flex-col gap-4">
+                    {/* Comments list */}
                     {comments.length === 0 ? (
                       <p className="text-xs text-white/40">
                         {isPt
@@ -348,11 +352,24 @@ export default function ForumClient({ initialPosts = [], lang = "en" }) {
                             key={c.id}
                             className="p-3.5 rounded-xl bg-black/30 border border-white/5"
                           >
-                            <div className="flex items-center justify-between mb-1">
-                              <span className="text-xs font-bold text-white">
-                                {c.authorName}
-                              </span>
-                              <span className="text-[11px] text-white/35">
+                            <div className="flex items-center justify-between gap-2 mb-1.5">
+                              <div className="flex items-center gap-2 min-w-0">
+                                {c.authorAvatar ? (
+                                  <img
+                                    src={c.authorAvatar}
+                                    alt={c.authorName}
+                                    className="w-5 h-5 rounded-full object-cover shrink-0 border border-white/10"
+                                  />
+                                ) : (
+                                  <div className="w-5 h-5 rounded-full bg-orange-500/20 text-orange-400 text-[10px] font-bold flex items-center justify-center shrink-0">
+                                    {(c.authorName || "U").charAt(0).toUpperCase()}
+                                  </div>
+                                )}
+                                <span className="text-xs font-bold text-white truncate">
+                                  {c.authorName}
+                                </span>
+                              </div>
+                              <span className="text-[11px] text-white/35 shrink-0">
                                 {c.createdAt
                                   ? new Date(c.createdAt).toLocaleDateString(
                                       isPt ? "pt-BR" : "en-US"
@@ -360,7 +377,7 @@ export default function ForumClient({ initialPosts = [], lang = "en" }) {
                                   : ""}
                               </span>
                             </div>
-                            <p className="text-xs sm:text-sm text-white/70 leading-relaxed">
+                            <p className="text-xs sm:text-sm text-white/75 leading-relaxed">
                               {c.content}
                             </p>
                           </div>
@@ -368,41 +385,72 @@ export default function ForumClient({ initialPosts = [], lang = "en" }) {
                       </div>
                     )}
 
-                    {/* New Comment Input */}
-                    <form
-                      onSubmit={(e) => handleAddComment(e, post.id)}
-                      className="flex gap-2"
-                    >
-                      <input
-                        type="text"
-                        placeholder={
-                          auth.isSignedIn
-                            ? isPt
-                              ? "Escreva um comentário..."
-                              : "Write a comment..."
-                            : isPt
-                            ? "Entre com sua conta (topo da página) para comentar..."
-                            : "Sign in (top of page) to comment..."
-                        }
-                        value={commentInputs[post.id] || ""}
-                        onChange={(e) =>
-                          setCommentInputs((prev) => ({
-                            ...prev,
-                            [post.id]: e.target.value,
-                          }))
-                        }
-                        className="flex-1 px-4 py-2.5 rounded-xl text-xs sm:text-sm text-white bg-white/5 border border-white/10 outline-none focus:border-[#f97316]"
-                      />
-                      <button
-                        type="submit"
-                        disabled={isPending || !(commentInputs[post.id] || "").trim()}
-                        className="px-4 py-2.5 rounded-xl text-xs font-bold text-white flex items-center gap-1.5 transition-all hover:brightness-110 disabled:opacity-40 cursor-pointer"
-                        style={{ background: "#f97316" }}
+                    {/* New Comment Input (Requires Account) */}
+                    {auth.isSignedIn ? (
+                      <form
+                        onSubmit={(e) => handleAddComment(e, post.id)}
+                        className="flex flex-col gap-2"
                       >
-                        <Send size={14} />
-                        {isPt ? "Enviar" : "Post"}
-                      </button>
-                    </form>
+                        <div className="flex items-center gap-2 text-[11px] text-white/45">
+                          <span>
+                            {isPt ? "Comentando como" : "Commenting as"}{" "}
+                            <strong className="text-white/85">
+                              {auth.userName}
+                            </strong>
+                          </span>
+                        </div>
+                        <div className="flex gap-2">
+                          <input
+                            type="text"
+                            placeholder={
+                              isPt
+                                ? "Escreva seu comentário..."
+                                : "Write your comment..."
+                            }
+                            value={commentInputs[post.id] || ""}
+                            onChange={(e) =>
+                              setCommentInputs((prev) => ({
+                                ...prev,
+                                [post.id]: e.target.value,
+                              }))
+                            }
+                            className="flex-1 px-4 py-2.5 rounded-xl text-xs sm:text-sm text-white bg-white/5 border border-white/10 outline-none focus:border-[#f97316]"
+                          />
+                          <button
+                            type="submit"
+                            disabled={
+                              isPending || !(commentInputs[post.id] || "").trim()
+                            }
+                            className="px-4 py-2.5 rounded-xl text-xs font-bold text-white flex items-center gap-1.5 transition-all hover:brightness-110 disabled:opacity-40 cursor-pointer shrink-0"
+                            style={{ background: "#f97316" }}
+                          >
+                            <Send size={14} />
+                            {isPt ? "Enviar" : "Post"}
+                          </button>
+                        </div>
+                      </form>
+                    ) : (
+                      <div
+                        className="p-4 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                        style={{
+                          background: "rgba(255,255,255,0.03)",
+                          border: "1px dashed rgba(255,255,255,0.12)",
+                        }}
+                      >
+                        <div className="flex items-center gap-2.5 text-xs text-white/60">
+                          <Lock size={14} className="text-[#f97316] shrink-0" />
+                          <span>
+                            {isPt
+                              ? "Crie uma conta rápida ou faça login para comentar com seu nome."
+                              : "Create a quick account or sign in to comment with your name."}
+                          </span>
+                        </div>
+                        <ClerkUserWidget
+                          lang={lang}
+                          label={isPt ? "Criar conta / Entrar" : "Sign Up / Sign In"}
+                        />
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
@@ -410,11 +458,17 @@ export default function ForumClient({ initialPosts = [], lang = "en" }) {
           );
         })}
 
-        {filteredPosts.length === 0 && (
+        {loading && filteredPosts.length === 0 && (
+          <div className="text-center py-20 text-white/40 text-sm">
+            {isPt ? "Carregando publicações..." : "Loading posts..."}
+          </div>
+        )}
+
+        {!loading && filteredPosts.length === 0 && (
           <div className="text-center py-20 text-white/35 text-sm">
             {isPt
-              ? "Nenhuma publicação encontrada nesta categoria."
-              : "No development posts found in this category."}
+              ? "Nenhuma publicação no fórum ainda. Em breve novidades!"
+              : "No development posts yet. Stay tuned!"}
           </div>
         )}
       </div>

@@ -70,21 +70,18 @@ export function getInitialForumPosts() {
 // ==========================================
 
 export async function getMsfsProducts() {
-  const seed = getInitialMsfsProducts();
-
   if (isFirebaseConfigured && db) {
     try {
       const snap = await getDocs(collection(db, "msfs_products"));
-      if (!snap.empty) {
-        const items = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-        return sortProducts(items);
-      }
+      const items = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      return sortProducts(items);
     } catch (err) {
-      console.error("Firestore getMsfsProducts error, using fallback:", err);
+      console.error("Firestore getMsfsProducts error:", err);
+      return [];
     }
   }
 
-  return sortProducts(readBrowserCache(LOCAL_MSFS_KEY, seed));
+  return sortProducts(readBrowserCache(LOCAL_MSFS_KEY, getInitialMsfsProducts()));
 }
 
 export async function getMsfsProduct(id) {
@@ -195,21 +192,18 @@ export async function deleteMsfsProduct(id) {
 // ==========================================
 
 export async function getForumPosts() {
-  const seed = getInitialForumPosts();
-
   if (isFirebaseConfigured && db) {
     try {
       const snap = await getDocs(collection(db, "forum_posts"));
-      if (!snap.empty) {
-        const items = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-        return sortPosts(items);
-      }
+      const items = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      return sortPosts(items);
     } catch (err) {
-      console.error("Firestore getForumPosts error, using fallback:", err);
+      console.error("Firestore getForumPosts error:", err);
+      return [];
     }
   }
 
-  return sortPosts(readBrowserCache(LOCAL_FORUM_KEY, seed));
+  return sortPosts(readBrowserCache(LOCAL_FORUM_KEY, getInitialForumPosts()));
 }
 
 export async function getForumPost(id) {
@@ -223,7 +217,16 @@ export async function saveForumPost(payload) {
     `${slugify(payload.title || "devlog")}-${Date.now().toString().slice(-4)}`;
 
   const current = readBrowserCache(LOCAL_FORUM_KEY, getInitialForumPosts());
-  const existing = current.find((p) => p.id === id);
+  let existing = current.find((p) => p.id === id);
+
+  if (isFirebaseConfigured && db && payload.id?.trim()) {
+    try {
+      const existingSnap = await getDoc(doc(db, "forum_posts", id));
+      if (existingSnap.exists()) {
+        existing = { id, ...existingSnap.data() };
+      }
+    } catch {}
+  }
 
   let content = payload.content || "";
   if (payload.contentPt || payload.contentEn) {

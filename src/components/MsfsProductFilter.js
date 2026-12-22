@@ -20,6 +20,7 @@ export default function MsfsProductFilter({
   const initialCategory = searchParams.get("category") || "All";
   const [activeCategory, setActiveCategory] = useState(initialCategory);
   const [products, setProducts] = useState(initialProducts);
+  const [loading, setLoading] = useState(initialProducts.length === 0);
 
   useEffect(() => {
     const cat = searchParams.get("category");
@@ -31,7 +32,8 @@ export default function MsfsProductFilter({
       .then((items) => {
         if (Array.isArray(items)) setProducts(items);
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setLoading(false));
   }, []);
 
   const handleCategoryChange = (cat) => {
@@ -195,14 +197,23 @@ export default function MsfsProductFilter({
           );
         })}
 
-        {filteredProducts.length === 0 && (
+        {loading && filteredProducts.length === 0 && (
+          <div
+            className="col-span-full text-center py-20 text-sm"
+            style={{ color: "rgba(255,255,255,0.4)" }}
+          >
+            {isPt ? "Carregando catálogo..." : "Loading catalog..."}
+          </div>
+        )}
+
+        {!loading && filteredProducts.length === 0 && (
           <div
             className="col-span-full text-center py-20"
-            style={{ color: "rgba(255,255,255,0.3)" }}
+            style={{ color: "rgba(255,255,255,0.35)" }}
           >
             {isPt
-              ? "Nenhum produto do Flight Simulator encontrado nesta categoria."
-              : "No Flight Simulator products found in this category."}
+              ? "Nenhum produto do Flight Simulator publicado ainda. Em breve novidades!"
+              : "No Flight Simulator products published yet. Stay tuned!"}
           </div>
         )}
       </div>
