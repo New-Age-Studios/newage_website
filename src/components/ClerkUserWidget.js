@@ -5,7 +5,7 @@ import { useUser, useClerk, SignInButton } from "@clerk/react";
 import { useAppAuth, isClerkConfigured } from "./ClerkProviderWrapper";
 import { LogIn, LogOut, Settings, User, X } from "lucide-react";
 
-function RealClerkWidget({ lang, label }) {
+function RealClerkWidget({ lang, label, compact = false }) {
   const { isSignedIn, user } = useUser();
   const { openUserProfile, signOut } = useClerk();
   const [signingOut, setSigningOut] = useState(false);
@@ -26,8 +26,8 @@ function RealClerkWidget({ lang, label }) {
     };
 
     return (
-      <div className="inline-flex items-center gap-2 bg-white/[0.05] border border-white/10 rounded-xl pl-2 pr-1.5 py-1.5">
-        <div className="flex items-center gap-2 min-w-0 pr-1">
+      <div className="inline-flex items-center gap-1.5 bg-white/[0.06] border border-white/10 rounded-xl pl-2 pr-1.5 py-1">
+        <div className="flex items-center gap-2 min-w-0 pr-0.5">
           {user?.imageUrl ? (
             <img
               src={user.imageUrl}
@@ -39,7 +39,11 @@ function RealClerkWidget({ lang, label }) {
               {displayName.charAt(0).toUpperCase()}
             </div>
           )}
-          <span className="text-xs font-bold text-white truncate max-w-[140px]">
+          <span
+            className={`text-xs font-bold text-white truncate ${
+              compact ? "max-w-[100px] xl:max-w-[130px]" : "max-w-[140px]"
+            }`}
+          >
             {displayName}
           </span>
         </div>
@@ -61,12 +65,15 @@ function RealClerkWidget({ lang, label }) {
           onClick={handleSignOut}
           disabled={signingOut}
           title={isPt ? "Sair" : "Sign out"}
-          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-white/65 hover:text-red-400 hover:bg-red-500/10 transition-colors disabled:opacity-40 cursor-pointer shrink-0"
+          aria-label={isPt ? "Sair" : "Sign out"}
+          className="inline-flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-xs font-semibold text-white/65 hover:text-red-400 hover:bg-red-500/10 transition-colors disabled:opacity-40 cursor-pointer shrink-0"
         >
           <LogOut size={13} />
-          <span className="hidden sm:inline">
-            {isPt ? "Sair" : "Sign out"}
-          </span>
+          {!compact && (
+            <span className="hidden sm:inline">
+              {isPt ? "Sair" : "Sign out"}
+            </span>
+          )}
         </button>
       </div>
     );
@@ -76,11 +83,20 @@ function RealClerkWidget({ lang, label }) {
     <SignInButton mode="modal">
       <button
         type="button"
-        className="flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold text-white transition-all hover:brightness-110 active:scale-95 cursor-pointer shrink-0"
+        className={`flex items-center justify-center gap-2 rounded-xl text-xs font-bold text-white transition-all hover:brightness-110 active:scale-95 cursor-pointer shrink-0 whitespace-nowrap ${
+          compact ? "px-3.5 py-2" : "px-4 py-2"
+        }`}
         style={{ background: "#f97316" }}
       >
         <LogIn size={14} />
-        {label || (isPt ? "Entrar / Criar conta" : "Sign In / Sign Up")}
+        {label ||
+          (compact
+            ? isPt
+              ? "Entrar"
+              : "Sign In"
+            : isPt
+            ? "Entrar / Criar conta"
+            : "Sign In / Sign Up")}
       </button>
     </SignInButton>
   );
@@ -94,6 +110,7 @@ export function useResolvedAuth() {
     const { isSignedIn, user } = useUser();
     return {
       isSignedIn: Boolean(isSignedIn),
+      userId: user?.id || "",
       userName: user?.fullName || user?.username || user?.firstName || "User",
       userAvatar: user?.imageUrl || "",
       isClerkConfigured: true,
@@ -101,6 +118,7 @@ export function useResolvedAuth() {
   }
   return {
     isSignedIn: localAuth.isSignedIn,
+    userId: localAuth.user?.id || "local-user",
     userName: localAuth.user?.fullName || "",
     userAvatar: localAuth.user?.imageUrl || "/na-studios.svg",
     isClerkConfigured: false,
@@ -109,14 +127,14 @@ export function useResolvedAuth() {
   };
 }
 
-export default function ClerkUserWidget({ lang = "en", label }) {
+export default function ClerkUserWidget({ lang = "en", label, compact = false }) {
   const isPt = lang === "pt-br";
   const localAuth = useAppAuth();
   const [showModal, setShowModal] = useState(false);
   const [nameInput, setNameInput] = useState("");
 
   if (isClerkConfigured) {
-    return <RealClerkWidget lang={lang} label={label} />;
+    return <RealClerkWidget lang={lang} label={label} compact={compact} />;
   }
 
   if (localAuth.isSignedIn) {

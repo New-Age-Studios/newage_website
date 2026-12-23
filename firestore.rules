@@ -40,7 +40,7 @@ rules_version = '2';
 //   - youtubeUrl: string (required; '' or valid YouTube http(s) URL <= 500 chars)
 //   - content: string (required, 1..40000 chars) - Localized [en]/[pt-br] HTML body
 //   - likes: int (required, 0..1000000; community updates increment by +1 only)
-//   - comments: list<map> (required, 0..200 items; append-only on community comment updates)
+//   - comments: list<map> (required, 0..200 items; append-only on community updates, single-item removal on admin moderation)
 //       Each comment map:
 //         - id: string (required, 2..64 chars, matches ^c-[a-zA-Z0-9_-]+$)
 //         - authorName: string (required, 1..80 chars)
@@ -49,13 +49,29 @@ rules_version = '2';
 //         - createdAt: string (required, ISO 8601 date string, 20..40 chars)
 //   - createdAt: string (required, ISO 8601 date string, 20..40 chars)
 //
+// Collection: product_reviews
+// Document ID: string matching ^[a-zA-Z0-9_-]{1,120}$ (standard format: ^rev-[a-zA-Z0-9_-]{4,80}$)
+// Fields:
+//   - id: string (required, immutable on update, must equal document ID, 1..120 chars)
+//   - productId: string (required, immutable on update, 1..220 chars, matches ^[a-zA-Z0-9_-]+$) - MSFS slug or FiveM Tebex package ID
+//   - productType: string (required, immutable on update, enum: 'msfs' | 'fivem')
+//   - productName: string (required, immutable on update, 1..200 chars)
+//   - rating: int (required, immutable on update, 1..5)
+//   - comment: string (required, immutable on update, 1..2000 chars)
+//   - authorId: string (required, immutable on update, 1..128 chars, non-whitespace) - Clerk user ID (no PII)
+//   - authorName: string (required, immutable on update, 1..80 chars) - Public display name (no PII)
+//   - authorAvatar: string (required, immutable on update; '' or valid avatar URL / safe relative path)
+//   - status: string (required; must be 'pending' on create; enum 'pending' | 'approved' | 'rejected' on update)
+//   - createdAt: string (required, immutable on update, ISO 8601 date string, 20..40 chars)
+//
 // SECURITY ARCHITECTURE NOTE:
 //   Browser clients currently use Clerk (@clerk/react) for display identity only and
 //   do NOT yet exchange Clerk sessions for Firebase Auth tokens (request.auth == null).
 //   These prototype rules enforce the strictest possible schema, type, enum, length,
 //   URL, and structural invariants compatible with src/lib/store.js today.
 //   Once Clerk-to-Firebase Custom Token auth is implemented, gate admin writes/deletes
-//   with isAdmin() and forum likes/comments with isAuthenticated() as marked below.
+//   and review/comment moderation with isAdmin() and user-authored creates/likes/comments
+//   with isAuthenticated() as marked below.
 //
 // ===============================================================
 
@@ -139,6 +155,14 @@ service cloud.firestore {
       return id is string &&
         id.size() >= 1 &&
         id.size() <= 220 &&
+        id.matches("^[a-zA-Z0-9_-]+$");
+    }
+
+    // Validate product review document ID (standard format: rev-<id>; bounded to 1..120 safe chars)
+    function isValidReviewId(id) {
+      return id is string &&
+        id.size() >= 1 &&
+        id.size() <= 120 &&
         id.matches("^[a-zA-Z0-9_-]+$");
     }
 
@@ -394,6 +418,47 @@ service cloud.firestore {
         isValidComment(next[next.size() - 1]);
     }
 
+    // Binary-search step locating the index of a single removed comment within [bounds[0], bounds[1]]
+    function narrowRemovedCommentBounds(prev, next, bounds) {
+      let lo = bounds[0];
+      let hi = bounds[1];
+      let mid = int((lo + hi + 1) / 2);
+      return lo < hi
+        ? (prev[0 : mid] == next[0 : mid] ? [mid, hi] : [lo, mid - 1])
+        : bounds;
+    }
+
+    function narrowRemovedComment4Steps(prev, next, bounds) {
+      let b1 = narrowRemovedCommentBounds(prev, next, bounds);
+      let b2 = narrowRemovedCommentBounds(prev, next, b1);
+      let b3 = narrowRemovedCommentBounds(prev, next, b2);
+      return narrowRemovedCommentBounds(prev, next, b3);
+    }
+
+    // Verifies `next` equals `prev` with exactly 1 comment removed (covers 1..200 comments in 8 steps)
+    function isSingleCommentRemoved(prev, next) {
+      let b4 = narrowRemovedComment4Steps(prev, next, [0, next.size()]);
+      let b8 = narrowRemovedComment4Steps(prev, next, b4);
+      let k = b8[0];
+      return b8[0] == b8[1] &&
+        (k == 0 || prev[0 : k] == next[0 : k]) &&
+        (k == next.size() || prev[k + 1 : prev.size()] == next[k : next.size()]);
+    }
+
+    // Admin comment moderation: removes strictly 1 comment while keeping all remaining comments verbatim
+    // (supports posts with > 10 comments without opening an unvalidated-payload bypass)
+    function isValidCommentRemoval() {
+      let prev = resource.data.comments;
+      let next = request.resource.data.comments;
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['comments']) &&
+        prev is list &&
+        next is list &&
+        prev.size() >= 1 &&
+        prev.size() <= 200 &&
+        next.size() == prev.size() - 1 &&
+        isSingleCommentRemoved(prev, next);
+    }
+
     // Admin post edit: preserves immutable ID and ensures comments are either untouched or fully validated
     function isValidForumPostAdminUpdate() {
       return areImmutableFieldsUnchanged(['id']) &&
@@ -401,6 +466,72 @@ service cloud.firestore {
           request.resource.data.comments == resource.data.comments ||
           isValidBoundedCommentList(request.resource.data.comments)
         );
+    }
+
+    // ===============================================================
+    // Domain Validators: product_reviews
+    // ===============================================================
+
+    function isValidProductReview(data, reviewId) {
+      return isValidReviewId(reviewId) &&
+        hasOnlyAllowedFields([
+          'id',
+          'productId',
+          'productType',
+          'productName',
+          'rating',
+          'comment',
+          'authorId',
+          'authorName',
+          'authorAvatar',
+          'status',
+          'createdAt'
+        ]) &&
+        hasRequiredFields([
+          'id',
+          'productId',
+          'productType',
+          'productName',
+          'rating',
+          'comment',
+          'authorId',
+          'authorName',
+          'authorAvatar',
+          'status',
+          'createdAt'
+        ]) &&
+        data.id is string && data.id == reviewId &&
+        isValidId(data.productId) &&
+        data.productType is string && data.productType in ['msfs', 'fivem'] &&
+        validStringLength('productName', 1, 200) &&
+        data.rating is int && data.rating >= 1 && data.rating <= 5 &&
+        validStringLength('comment', 1, 2000) &&
+        validStringLength('authorId', 1, 128) &&
+        data.authorId.matches("^[^\\s]+$") &&
+        validStringLength('authorName', 1, 80) &&
+        data.authorAvatar is string &&
+          (data.authorAvatar == '' || isValidAvatarSource(data.authorAvatar)) &&
+        data.status is string && data.status in ['pending', 'approved', 'rejected'] &&
+        isValidDateString(data.createdAt);
+    }
+
+    // Admin review moderation: strictly permits changing ONLY `status`; all other fields immutable
+    function isValidProductReviewModerationUpdate() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']) &&
+        areImmutableFieldsUnchanged([
+          'id',
+          'productId',
+          'productType',
+          'productName',
+          'rating',
+          'comment',
+          'authorId',
+          'authorName',
+          'authorAvatar',
+          'createdAt'
+        ]) &&
+        request.resource.data.status is string &&
+        request.resource.data.status in ['pending', 'approved', 'rejected'];
     }
 
     // ===============================================================
@@ -425,8 +556,8 @@ service cloud.firestore {
 
       // HARDENING:
       // - Prefix create and delete with `isAdmin() &&` once Firebase Auth is wired up.
-      // - Gate isValidForumPostAdminUpdate() with `isAdmin() &&`, and gate
-      //   isValidLikeIncrement() / isValidCommentAppend() with `isAuthenticated() &&`.
+      // - Gate isValidCommentRemoval() and isValidForumPostAdminUpdate() with `isAdmin() &&`,
+      //   and gate isValidLikeIncrement() / isValidCommentAppend() with `isAuthenticated() &&`.
       allow create: if isValidForumPost(request.resource.data, postId) &&
         isValidBoundedCommentList(request.resource.data.comments);
 
@@ -434,10 +565,31 @@ service cloud.firestore {
         (
           isValidLikeIncrement() ||
           isValidCommentAppend() ||
+          isValidCommentRemoval() ||
           isValidForumPostAdminUpdate()
         );
 
       allow delete: if isValidId(postId);
+    }
+
+    // Product Reviews & Ratings for MSFS and FiveM (public read, zero PII, moderated writes)
+    match /product_reviews/{reviewId} {
+      // HARDENING: Once Clerk-to-Firebase Custom Token auth is implemented, you may
+      // optionally restrict read to `resource.data.status == 'approved' || isAdmin() ||
+      // (isAuthenticated() && resource.data.authorId == request.auth.uid)`.
+      allow read: if true;
+
+      // HARDENING:
+      // - Prefix create with `isAuthenticated() && request.resource.data.authorId == request.auth.uid &&`
+      //   once Clerk-to-Firebase Custom Token auth is implemented.
+      // - Prefix update and delete with `isAdmin() &&` once Clerk-to-Firebase Custom Token auth is added.
+      allow create: if isValidProductReview(request.resource.data, reviewId) &&
+        request.resource.data.status == 'pending';
+
+      allow update: if isValidProductReview(request.resource.data, reviewId) &&
+        isValidProductReviewModerationUpdate();
+
+      allow delete: if isValidId(reviewId);
     }
 
     // ===============================================================

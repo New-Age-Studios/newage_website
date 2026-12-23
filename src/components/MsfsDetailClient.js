@@ -8,6 +8,7 @@ import { parseLocalizedDescription } from "@/lib/tebex";
 import ProductGallery from "@/components/ProductGallery";
 import MsfsPurchasePanel from "@/components/MsfsPurchasePanel";
 import KofiDonateButton from "@/components/KofiDonateButton";
+import ProductReviewsSection from "@/components/ProductReviewsSection";
 import { useCurrency } from "@/components/CurrencyProvider";
 
 export default function MsfsDetailClient({
@@ -377,6 +378,13 @@ export default function MsfsDetailClient({
                 }}
               />
             </div>
+
+            <ProductReviewsSection
+              productId={product.id}
+              productType="msfs"
+              productName={product.name}
+              lang={lang}
+            />
           </div>
         </div>
       </div>

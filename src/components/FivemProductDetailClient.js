@@ -9,6 +9,7 @@ import ClientAddToCart from "@/components/ClientAddToCart";
 import FreeTrialButton from "@/components/FreeTrialButton";
 import KofiDonateButton from "@/components/KofiDonateButton";
 import ProductGallery from "@/components/ProductGallery";
+import ProductReviewsSection from "@/components/ProductReviewsSection";
 import { useCurrency } from "@/components/CurrencyProvider";
 
 export default function FivemProductDetailClient({
@@ -379,6 +380,13 @@ export default function FivemProductDetailClient({
                 }}
               />
             </div>
+
+            <ProductReviewsSection
+              productId={product.id}
+              productType="fivem"
+              productName={product.name}
+              lang={lang}
+            />
           </div>
         </div>
       </div>

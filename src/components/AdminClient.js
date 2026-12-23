@@ -16,6 +16,12 @@ import {
   Pin,
   ArrowLeft,
   Globe,
+  Star,
+  CheckCircle2,
+  XCircle,
+  Clock,
+  MessageSquare,
+  Gamepad2,
 } from "lucide-react";
 import { assetPath } from "@/lib/base-path";
 import {
@@ -25,6 +31,10 @@ import {
   deleteMsfsProduct,
   saveForumPost,
   deleteForumPost,
+  deleteForumComment,
+  getAllProductReviews,
+  moderateProductReview,
+  deleteProductReview,
 } from "@/lib/store";
 import { parseLocalizedDescription } from "@/lib/tebex";
 import ClerkUserWidget from "./ClerkUserWidget";
@@ -78,9 +88,13 @@ function AdminDashboard({
   lang = "pt-br",
 }) {
   const isPt = lang === "pt-br";
-  const [activeTab, setActiveTab] = useState("msfs"); // "msfs" | "forum"
+  const [activeTab, setActiveTab] = useState("msfs"); // "msfs" | "forum" | "reviews"
   const [products, setProducts] = useState(initialProducts);
   const [posts, setPosts] = useState(initialPosts);
+  const [reviews, setReviews] = useState([]);
+  const [moderationSection, setModerationSection] = useState("reviews"); // "reviews" | "forum_comments"
+  const [reviewStatusFilter, setReviewStatusFilter] = useState("pending"); // "pending" | "approved" | "rejected" | "all"
+  const [reviewTypeFilter, setReviewTypeFilter] = useState("all"); // "all" | "msfs" | "fivem"
   const [productForm, setProductForm] = useState(EMPTY_PRODUCT);
   const [postForm, setPostForm] = useState(EMPTY_POST);
   const [feedback, setFeedback] = useState("");
@@ -96,6 +110,12 @@ function AdminDashboard({
     getForumPosts()
       .then((items) => {
         if (Array.isArray(items)) setPosts(items);
+      })
+      .catch(() => {});
+
+    getAllProductReviews()
+      .then((items) => {
+        if (Array.isArray(items)) setReviews(items);
       })
       .catch(() => {});
   }, []);
@@ -231,6 +251,76 @@ function AdminDashboard({
       notify(isPt ? "Postagem excluída." : "Post deleted.");
     });
   };
+
+  // ==========================================
+  // HANDLERS: MODERATION (REVIEWS & FORUM COMMENTS)
+  // ==========================================
+  const handleModerateReview = (reviewId, nextStatus) => {
+    startTransition(async () => {
+      await moderateProductReview(reviewId, nextStatus);
+      setReviews((prev) =>
+        prev.map((r) => (r.id === reviewId ? { ...r, status: nextStatus } : r))
+      );
+      notify(
+        nextStatus === "approved"
+          ? isPt
+            ? "Avaliação aprovada e publicada!"
+            : "Review approved and published!"
+          : isPt
+          ? "Avaliação reprovada / ocultada."
+          : "Review rejected / hidden."
+      );
+    });
+  };
+
+  const handleDeleteReview = (reviewId) => {
+    if (
+      !confirm(
+        isPt
+          ? "Excluir permanentemente esta avaliação?"
+          : "Permanently delete this review?"
+      )
+    )
+      return;
+
+    startTransition(async () => {
+      await deleteProductReview(reviewId);
+      setReviews((prev) => prev.filter((r) => r.id !== reviewId));
+      notify(isPt ? "Avaliação excluída." : "Review deleted.");
+    });
+  };
+
+  const handleDeleteForumComment = (postId, commentId) => {
+    if (
+      !confirm(
+        isPt
+          ? "Excluir este comentário do Fórum?"
+          : "Delete this Forum comment?"
+      )
+    )
+      return;
+
+    startTransition(async () => {
+      const updated = await deleteForumComment(postId, commentId);
+      if (updated) {
+        setPosts((prev) => prev.map((p) => (p.id === postId ? updated : p)));
+      }
+      notify(isPt ? "Comentário removido do Fórum." : "Forum comment removed.");
+    });
+  };
+
+  const pendingReviewsCount = reviews.filter((r) => r.status === "pending").length;
+  const totalForumComments = posts.reduce(
+    (acc, p) => acc + (p.comments?.length || 0),
+    0
+  );
+  const filteredReviews = reviews.filter((r) => {
+    const statusOk =
+      reviewStatusFilter === "all" || r.status === reviewStatusFilter;
+    const typeOk =
+      reviewTypeFilter === "all" || r.productType === reviewTypeFilter;
+    return statusOk && typeOk;
+  });
 
   const otherLang = isPt ? "en" : "pt-br";
   const logoSrc = assetPath("/na-studios.svg");
@@ -385,7 +475,7 @@ function AdminDashboard({
       )}
 
       {/* Tabs */}
-      <div className="flex gap-3 mb-8">
+      <div className="flex flex-wrap gap-3 mb-8">
         <button
           type="button"
           onClick={() => setActiveTab("msfs")}
@@ -418,6 +508,35 @@ function AdminDashboard({
           {isPt
             ? `Postagens do Fórum (${posts.length})`
             : `Forum Posts (${posts.length})`}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab("reviews")}
+          className="px-5 py-3 rounded-xl text-sm font-bold flex items-center gap-2 transition-all cursor-pointer"
+          style={{
+            background:
+              activeTab === "reviews" ? "#f97316" : "rgba(255,255,255,0.05)",
+            color: "#ffffff",
+            border: "1px solid rgba(255,255,255,0.1)",
+          }}
+        >
+          <Star size={16} />
+          {isPt ? "Moderação & Avaliações" : "Moderation & Reviews"}
+          {pendingReviewsCount > 0 && (
+            <span
+              className="text-[11px] font-extrabold px-2 py-0.5 rounded-full"
+              style={{
+                background:
+                  activeTab === "reviews"
+                    ? "rgba(0,0,0,0.3)"
+                    : "rgba(249,115,22,0.22)",
+                color: activeTab === "reviews" ? "#ffffff" : "#fb923c",
+              }}
+            >
+              {pendingReviewsCount}
+            </span>
+          )}
         </button>
       </div>
 
@@ -1108,6 +1227,364 @@ function AdminDashboard({
               ))}
             </div>
           </div>
+        </div>
+      )}
+
+      {/* TAB 3: MODERATION (PRODUCT REVIEWS & FORUM COMMENTS) */}
+      {activeTab === "reviews" && (
+        <div className="flex flex-col gap-6">
+          {/* Sub-section switch */}
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => setModerationSection("reviews")}
+                className="px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 cursor-pointer transition-all"
+                style={{
+                  background:
+                    moderationSection === "reviews"
+                      ? "rgba(249,115,22,0.16)"
+                      : "rgba(255,255,255,0.04)",
+                  color:
+                    moderationSection === "reviews"
+                      ? "#f97316"
+                      : "rgba(255,255,255,0.6)",
+                  border: `1px solid ${
+                    moderationSection === "reviews"
+                      ? "rgba(249,115,22,0.35)"
+                      : "rgba(255,255,255,0.08)"
+                  }`,
+                }}
+              >
+                <Star size={14} />
+                {isPt
+                  ? `Avaliações de Produtos (${reviews.length})`
+                  : `Product Reviews (${reviews.length})`}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setModerationSection("forum_comments")}
+                className="px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 cursor-pointer transition-all"
+                style={{
+                  background:
+                    moderationSection === "forum_comments"
+                      ? "rgba(249,115,22,0.16)"
+                      : "rgba(255,255,255,0.04)",
+                  color:
+                    moderationSection === "forum_comments"
+                      ? "#f97316"
+                      : "rgba(255,255,255,0.6)",
+                  border: `1px solid ${
+                    moderationSection === "forum_comments"
+                      ? "rgba(249,115,22,0.35)"
+                      : "rgba(255,255,255,0.08)"
+                  }`,
+                }}
+              >
+                <MessageSquare size={14} />
+                {isPt
+                  ? `Comentários do Fórum (${totalForumComments})`
+                  : `Forum Comments (${totalForumComments})`}
+              </button>
+            </div>
+
+            {moderationSection === "reviews" && (
+              <div className="flex flex-wrap items-center gap-2">
+                {[
+                  { id: "pending", pt: "Pendentes", en: "Pending" },
+                  { id: "approved", pt: "Aprovadas", en: "Approved" },
+                  { id: "rejected", pt: "Reprovadas", en: "Rejected" },
+                  { id: "all", pt: "Todas", en: "All" },
+                ].map((st) => {
+                  const count =
+                    st.id === "all"
+                      ? reviews.length
+                      : reviews.filter((r) => r.status === st.id).length;
+                  return (
+                    <button
+                      key={st.id}
+                      type="button"
+                      onClick={() => setReviewStatusFilter(st.id)}
+                      className="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-all"
+                      style={{
+                        background:
+                          reviewStatusFilter === st.id
+                            ? "rgba(255,255,255,0.14)"
+                            : "rgba(255,255,255,0.03)",
+                        color:
+                          reviewStatusFilter === st.id
+                            ? "#ffffff"
+                            : "rgba(255,255,255,0.5)",
+                        border: "1px solid rgba(255,255,255,0.08)",
+                      }}
+                    >
+                      {isPt ? st.pt : st.en} ({count})
+                    </button>
+                  );
+                })}
+
+                <select
+                  value={reviewTypeFilter}
+                  onChange={(e) => setReviewTypeFilter(e.target.value)}
+                  className="px-3 py-1.5 rounded-lg text-xs font-bold text-white bg-[#222] border border-white/10 outline-none"
+                >
+                  <option value="all">{isPt ? "MSFS + FiveM" : "All platforms"}</option>
+                  <option value="msfs">Flight Simulator</option>
+                  <option value="fivem">FiveM</option>
+                </select>
+              </div>
+            )}
+          </div>
+
+          {/* Product Reviews Moderation List */}
+          {moderationSection === "reviews" && (
+            <div className="flex flex-col gap-4">
+              {filteredReviews.length === 0 ? (
+                <div
+                  className="rounded-2xl p-10 text-center text-sm text-white/40"
+                  style={{
+                    background: "#191919",
+                    border: "1px solid rgba(255,255,255,0.07)",
+                  }}
+                >
+                  {isPt
+                    ? "Nenhuma avaliação encontrada neste filtro."
+                    : "No reviews found for this filter."}
+                </div>
+              ) : (
+                filteredReviews.map((rev) => {
+                  const productHref =
+                    rev.productType === "fivem"
+                      ? `/${lang}/scripts/view/?id=${encodeURIComponent(rev.productId)}`
+                      : `/${lang}/flight-simulator/view/?id=${encodeURIComponent(rev.productId)}`;
+
+                  const statusStyles =
+                    rev.status === "approved"
+                      ? {
+                          bg: "rgba(34,197,94,0.14)",
+                          color: "#4ade80",
+                          border: "rgba(34,197,94,0.3)",
+                          label: isPt ? "Aprovada" : "Approved",
+                        }
+                      : rev.status === "rejected"
+                      ? {
+                          bg: "rgba(239,68,68,0.14)",
+                          color: "#f87171",
+                          border: "rgba(239,68,68,0.3)",
+                          label: isPt ? "Reprovada" : "Rejected",
+                        }
+                      : {
+                          bg: "rgba(249,115,22,0.16)",
+                          color: "#fb923c",
+                          border: "rgba(249,115,22,0.35)",
+                          label: isPt ? "Pendente" : "Pending",
+                        };
+
+                  return (
+                    <div
+                      key={rev.id}
+                      className="rounded-2xl p-5 flex flex-col gap-4"
+                      style={{
+                        background: "#191919",
+                        border: `1px solid ${
+                          rev.status === "pending"
+                            ? "rgba(249,115,22,0.3)"
+                            : "rgba(255,255,255,0.07)"
+                        }`,
+                      }}
+                    >
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          {rev.authorAvatar ? (
+                            <img
+                              src={rev.authorAvatar}
+                              alt={rev.authorName}
+                              className="w-9 h-9 rounded-full object-cover border border-white/15 shrink-0"
+                            />
+                          ) : (
+                            <div className="w-9 h-9 rounded-full bg-orange-500/20 text-orange-400 text-xs font-bold flex items-center justify-center shrink-0">
+                              {(rev.authorName || "U").charAt(0).toUpperCase()}
+                            </div>
+                          )}
+
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="text-sm font-bold text-white">
+                                {rev.authorName}
+                              </span>
+                              <div className="inline-flex items-center gap-0.5">
+                                {[1, 2, 3, 4, 5].map((n) => (
+                                  <Star
+                                    key={n}
+                                    size={13}
+                                    className={
+                                      n <= rev.rating
+                                        ? "text-[#f97316]"
+                                        : "text-white/15"
+                                    }
+                                    fill={n <= rev.rating ? "#f97316" : "none"}
+                                  />
+                                ))}
+                              </div>
+                              <span className="text-[11px] text-white/35">
+                                {rev.createdAt
+                                  ? new Date(rev.createdAt).toLocaleString(
+                                      isPt ? "pt-BR" : "en-US"
+                                    )
+                                  : ""}
+                              </span>
+                            </div>
+
+                            <div className="flex items-center gap-2 mt-1 flex-wrap">
+                              <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-white/10 text-white/80">
+                                {rev.productType === "fivem" ? (
+                                  <Gamepad2 size={10} />
+                                ) : (
+                                  <Plane size={10} />
+                                )}
+                                {rev.productType === "fivem" ? "FiveM" : "MSFS"}
+                              </span>
+                              <Link
+                                href={productHref}
+                                target="_blank"
+                                className="text-xs font-semibold text-orange-400 hover:underline inline-flex items-center gap-1 truncate max-w-[300px]"
+                              >
+                                {rev.productName || rev.productId}
+                                <ExternalLink size={11} />
+                              </Link>
+                            </div>
+                          </div>
+                        </div>
+
+                        <span
+                          className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1 rounded-full self-start sm:self-center shrink-0"
+                          style={{
+                            background: statusStyles.bg,
+                            color: statusStyles.color,
+                            border: `1px solid ${statusStyles.border}`,
+                          }}
+                        >
+                          {rev.status === "pending" && <Clock size={12} />}
+                          {rev.status === "approved" && (
+                            <CheckCircle2 size={12} />
+                          )}
+                          {rev.status === "rejected" && <XCircle size={12} />}
+                          {statusStyles.label}
+                        </span>
+                      </div>
+
+                      <p className="text-sm text-white/80 leading-relaxed whitespace-pre-line bg-black/30 p-4 rounded-xl border border-white/5">
+                        {rev.comment}
+                      </p>
+
+                      <div className="flex flex-wrap items-center justify-end gap-2">
+                        {rev.status !== "approved" && (
+                          <button
+                            type="button"
+                            disabled={isPending}
+                            onClick={() =>
+                              handleModerateReview(rev.id, "approved")
+                            }
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-green-300 bg-green-500/15 border border-green-500/30 hover:bg-green-500/25 transition-colors disabled:opacity-40 cursor-pointer"
+                          >
+                            <CheckCircle2 size={14} />
+                            {isPt ? "Aprovar" : "Approve"}
+                          </button>
+                        )}
+                        {rev.status !== "rejected" && (
+                          <button
+                            type="button"
+                            disabled={isPending}
+                            onClick={() =>
+                              handleModerateReview(rev.id, "rejected")
+                            }
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-orange-300 bg-orange-500/15 border border-orange-500/30 hover:bg-orange-500/25 transition-colors disabled:opacity-40 cursor-pointer"
+                          >
+                            <XCircle size={14} />
+                            {isPt ? "Ocultar / Reprovar" : "Reject / Hide"}
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          disabled={isPending}
+                          onClick={() => handleDeleteReview(rev.id)}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-red-400 bg-red-500/10 border border-red-500/25 hover:bg-red-500/20 transition-colors disabled:opacity-40 cursor-pointer"
+                        >
+                          <Trash2 size={14} />
+                          {isPt ? "Excluir" : "Delete"}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          )}
+
+          {/* Forum Comments Moderation List */}
+          {moderationSection === "forum_comments" && (
+            <div className="flex flex-col gap-4">
+              {totalForumComments === 0 ? (
+                <div
+                  className="rounded-2xl p-10 text-center text-sm text-white/40"
+                  style={{
+                    background: "#191919",
+                    border: "1px solid rgba(255,255,255,0.07)",
+                  }}
+                >
+                  {isPt
+                    ? "Nenhum comentário publicado no Fórum ainda."
+                    : "No Forum comments yet."}
+                </div>
+              ) : (
+                posts.flatMap((post) =>
+                  (post.comments || []).map((c) => (
+                    <div
+                      key={`${post.id}-${c.id}`}
+                      className="rounded-2xl p-5 flex flex-col sm:flex-row sm:items-start justify-between gap-4"
+                      style={{
+                        background: "#191919",
+                        border: "1px solid rgba(255,255,255,0.07)",
+                      }}
+                    >
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap mb-2">
+                          <span className="text-xs font-bold text-white">
+                            {c.authorName}
+                          </span>
+                          <span className="text-[11px] text-white/35">•</span>
+                          <span className="text-[11px] text-orange-400 font-semibold truncate max-w-[340px]">
+                            {post.title}
+                          </span>
+                          <span className="text-[11px] text-white/35">
+                            {c.createdAt
+                              ? new Date(c.createdAt).toLocaleString(
+                                  isPt ? "pt-BR" : "en-US"
+                                )
+                              : ""}
+                          </span>
+                        </div>
+                        <p className="text-sm text-white/75 leading-relaxed">
+                          {c.content}
+                        </p>
+                      </div>
+
+                      <button
+                        type="button"
+                        disabled={isPending}
+                        onClick={() => handleDeleteForumComment(post.id, c.id)}
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-red-400 bg-red-500/10 border border-red-500/25 hover:bg-red-500/20 transition-colors disabled:opacity-40 cursor-pointer shrink-0 self-start"
+                      >
+                        <Trash2 size={13} />
+                        {isPt ? "Excluir" : "Delete"}
+                      </button>
+                    </div>
+                  ))
+                )
+              )}
+            </div>
+          )}
         </div>
       )}
       </div>

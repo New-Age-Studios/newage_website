@@ -5,12 +5,16 @@ import {
   getDocs,
   doc,
   setDoc,
+  updateDoc,
   deleteDoc,
   getDoc,
+  query,
+  where,
 } from "firebase/firestore";
 
 const LOCAL_MSFS_KEY = "na_store_msfs_products_v1";
 const LOCAL_FORUM_KEY = "na_store_forum_posts_v1";
+const LOCAL_REVIEWS_KEY = "na_store_product_reviews_v1";
 
 function slugify(text) {
   return text
@@ -363,4 +367,174 @@ export async function addForumComment(
   writeBrowserCache(LOCAL_FORUM_KEY, next);
 
   return updatedPost;
+}
+
+export async function deleteForumComment(postId, commentId) {
+  let updatedPost = null;
+
+  if (isFirebaseConfigured && db) {
+    try {
+      const ref = doc(db, "forum_posts", postId);
+      const snap = await getDoc(ref);
+      if (snap.exists()) {
+        const data = snap.data();
+        const comments = (data.comments || []).filter((c) => c.id !== commentId);
+        updatedPost = { ...data, id: postId, comments };
+        await updateDoc(ref, { comments });
+      }
+    } catch (err) {
+      console.error("Firestore deleteForumComment error:", err);
+      throw err;
+    }
+  }
+
+  const current = readBrowserCache(LOCAL_FORUM_KEY, getInitialForumPosts());
+  const next = current.map((p) => {
+    if (p.id === postId) {
+      const upd = updatedPost || {
+        ...p,
+        comments: (p.comments || []).filter((c) => c.id !== commentId),
+      };
+      updatedPost = upd;
+      return upd;
+    }
+    return p;
+  });
+  writeBrowserCache(LOCAL_FORUM_KEY, next);
+
+  return updatedPost;
+}
+
+// ==========================================
+// PRODUCT REVIEWS & RATINGS (MSFS & FIVEM)
+// ==========================================
+
+function sortReviews(list) {
+  return [...(list || [])].sort(
+    (a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)
+  );
+}
+
+export async function getProductReviews(productId, productType) {
+  const pid = String(productId || "").trim();
+  if (!pid) return [];
+
+  if (isFirebaseConfigured && db) {
+    try {
+      const q = query(
+        collection(db, "product_reviews"),
+        where("productId", "==", pid)
+      );
+      const snap = await getDocs(q);
+      const items = snap.docs
+        .map((d) => ({ id: d.id, ...d.data() }))
+        .filter((r) => !productType || r.productType === productType);
+      return sortReviews(items);
+    } catch (err) {
+      console.error("Firestore getProductReviews error:", err);
+      return [];
+    }
+  }
+
+  const all = readBrowserCache(LOCAL_REVIEWS_KEY, []);
+  return sortReviews(
+    all.filter(
+      (r) =>
+        String(r.productId) === pid &&
+        (!productType || r.productType === productType)
+    )
+  );
+}
+
+export async function getAllProductReviews() {
+  if (isFirebaseConfigured && db) {
+    try {
+      const snap = await getDocs(collection(db, "product_reviews"));
+      const items = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      return sortReviews(items);
+    } catch (err) {
+      console.error("Firestore getAllProductReviews error:", err);
+      return [];
+    }
+  }
+
+  return sortReviews(readBrowserCache(LOCAL_REVIEWS_KEY, []));
+}
+
+export async function submitProductReview({
+  productId,
+  productType,
+  productName,
+  rating,
+  comment,
+  authorId,
+  authorName,
+  authorAvatar = "",
+}) {
+  const cleanComment = String(comment || "").trim();
+  const safeRating = Math.min(5, Math.max(1, Math.round(Number(rating) || 5)));
+  const safeType = productType === "fivem" ? "fivem" : "msfs";
+  const safeProductId = String(productId || "").trim();
+  if (!safeProductId || !cleanComment) {
+    throw new Error("Missing review fields");
+  }
+
+  const rand = Math.random().toString(36).slice(2, 8);
+  const id = `rev-${Date.now()}-${rand}`;
+  const review = {
+    id,
+    productId: safeProductId,
+    productType: safeType,
+    productName: String(productName || safeProductId).trim().slice(0, 200),
+    rating: safeRating,
+    comment: cleanComment.slice(0, 2000),
+    authorId: String(authorId || "user").trim().slice(0, 128),
+    authorName: String(authorName || "Community Member").trim().slice(0, 80),
+    authorAvatar: String(authorAvatar || "").trim(),
+    status: "pending",
+    createdAt: new Date().toISOString(),
+  };
+
+  if (isFirebaseConfigured && db) {
+    await setDoc(doc(db, "product_reviews", id), review);
+  }
+
+  const current = readBrowserCache(LOCAL_REVIEWS_KEY, []);
+  writeBrowserCache(LOCAL_REVIEWS_KEY, [review, ...current]);
+
+  return review;
+}
+
+export async function moderateProductReview(reviewId, status) {
+  const safeStatus = ["approved", "rejected", "pending"].includes(status)
+    ? status
+    : "pending";
+
+  if (isFirebaseConfigured && db) {
+    await updateDoc(doc(db, "product_reviews", reviewId), {
+      status: safeStatus,
+    });
+  }
+
+  const current = readBrowserCache(LOCAL_REVIEWS_KEY, []);
+  writeBrowserCache(
+    LOCAL_REVIEWS_KEY,
+    current.map((r) => (r.id === reviewId ? { ...r, status: safeStatus } : r))
+  );
+
+  return true;
+}
+
+export async function deleteProductReview(reviewId) {
+  if (isFirebaseConfigured && db) {
+    await deleteDoc(doc(db, "product_reviews", reviewId));
+  }
+
+  const current = readBrowserCache(LOCAL_REVIEWS_KEY, []);
+  writeBrowserCache(
+    LOCAL_REVIEWS_KEY,
+    current.filter((r) => r.id !== reviewId)
+  );
+
+  return true;
 }

@@ -493,3 +493,8 @@ input[type="number"] {
 .cl-formButtonPrimary:hover {
   filter: brightness(1.08);
 }
+
+/* Hide Clerk floating red-eye impersonation FAB */
+.cl-impersonationFab {
+  display: none !important;
+}

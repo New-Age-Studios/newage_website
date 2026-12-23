@@ -160,6 +160,9 @@ export const CLERK_DARK_APPEARANCE = {
     userPreviewSecondaryIdentifier: {
       color: "#9e9e9e",
     },
+    impersonationFab: {
+      display: "none",
+    },
   },
 };
 

@@ -6,12 +6,14 @@ import { ShoppingCart, Trash2, ShieldCheck, Gift } from "lucide-react";
 import {
   getBasketData,
   goToCheckout,
+  initiateLogin,
   removePackage,
   applyCoupon,
   removeCoupon,
 } from "@/lib/cart-client";
 import { getPackages, parseLocalizedDescription } from "@/lib/tebex";
 import { useCurrency } from "@/components/CurrencyProvider";
+import FivemCfxCard from "@/components/FivemCfxCard";
 
 export default function CartClient({
   initialPackages = [],
@@ -83,6 +85,10 @@ export default function CartClient({
   const handleCheckout = () => {
     startTransition(async () => {
       try {
+        if (!basket?.username) {
+          await initiateLogin(`/${lang}/cart/`, "FiveM");
+          return;
+        }
         await goToCheckout(lang);
       } catch (err) {
         console.error(err);
@@ -358,6 +364,9 @@ export default function CartClient({
 
           {/* Right Column */}
           <div className="flex flex-col gap-6">
+            {/* FiveM Cfx.re Delivery Account Card */}
+            <FivemCfxCard lang={lang} dict={dict} variant="cart" />
+
             {/* Coupon Block */}
             <div
               className="rounded-2xl p-5"

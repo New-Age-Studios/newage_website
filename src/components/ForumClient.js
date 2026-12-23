@@ -95,35 +95,31 @@ export default function ForumClient({ initialPosts = [], lang = "en" }) {
 
   return (
     <div>
-      {/* Top Filter + Clerk User Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8 pb-6 border-b border-white/10">
-        <div className="flex flex-wrap gap-2.5">
-          {games.map((g) => (
-            <button
-              key={g}
-              onClick={() => setActiveGame(g)}
-              className="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer flex items-center gap-1.5"
-              style={{
-                background:
-                  activeGame === g
-                    ? "rgba(249,115,22,0.16)"
-                    : "rgba(255,255,255,0.04)",
-                color: activeGame === g ? "#f97316" : "rgba(255,255,255,0.55)",
-                border: `1px solid ${
-                  activeGame === g
-                    ? "rgba(249,115,22,0.35)"
-                    : "rgba(255,255,255,0.07)"
-                }`,
-              }}
-            >
-              {g === "MSFS" && <Plane size={14} />}
-              {g === "FiveM" && <Gamepad2 size={14} />}
-              {g === "All" ? (isPt ? "Todos" : "All") : g === "General" ? (isPt ? "Geral" : "General") : g}
-            </button>
-          ))}
-        </div>
-
-        <ClerkUserWidget lang={lang} />
+      {/* Top Filter Bar */}
+      <div className="flex flex-wrap gap-2.5 mb-8 pb-6 border-b border-white/10">
+        {games.map((g) => (
+          <button
+            key={g}
+            onClick={() => setActiveGame(g)}
+            className="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer flex items-center gap-1.5"
+            style={{
+              background:
+                activeGame === g
+                  ? "rgba(249,115,22,0.16)"
+                  : "rgba(255,255,255,0.04)",
+              color: activeGame === g ? "#f97316" : "rgba(255,255,255,0.55)",
+              border: `1px solid ${
+                activeGame === g
+                  ? "rgba(249,115,22,0.35)"
+                  : "rgba(255,255,255,0.07)"
+              }`,
+            }}
+          >
+            {g === "MSFS" && <Plane size={14} />}
+            {g === "FiveM" && <Gamepad2 size={14} />}
+            {g === "All" ? (isPt ? "Todos" : "All") : g === "General" ? (isPt ? "Geral" : "General") : g}
+          </button>
+        ))}
       </div>
 
       {/* Posts Feed */}

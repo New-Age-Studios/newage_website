@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { getPackages } from "@/lib/tebex";
 import ProductFilter from "@/components/ProductFilter";
+import FivemCfxCard from "@/components/FivemCfxCard";
 import { getDictionary } from "@/dictionaries";
 
 export default async function ScriptsPage({ params }) {
@@ -18,17 +19,19 @@ export default async function ScriptsPage({ params }) {
       }}
     >
       <div className="container mx-auto max-w-[1200px] px-6 lg:px-12 py-12">
-        <h1
-          className="mb-8"
-          style={{
-            fontSize: "clamp(1.5rem, 3vw, 2rem)",
-            fontWeight: 800,
-            color: "#f2f2f2",
-            fontFamily: "'Barlow', sans-serif",
-          }}
-        >
-          {dict.navbar?.products || "Products"}
-        </h1>
+        <div className="flex flex-wrap items-center justify-between gap-4 mb-8">
+          <h1
+            style={{
+              fontSize: "clamp(1.5rem, 3vw, 2rem)",
+              fontWeight: 800,
+              color: "#f2f2f2",
+              fontFamily: "'Barlow', sans-serif",
+            }}
+          >
+            {dict.navbar?.products || "Products"}
+          </h1>
+          <FivemCfxCard lang={lang} dict={dict.navbar} variant="bar" />
+        </div>
 
         <Suspense
           fallback={

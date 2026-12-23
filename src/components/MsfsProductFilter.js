@@ -3,7 +3,6 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useSearchParams, useRouter, usePathname } from "next/navigation";
-import { Plane, Download } from "lucide-react";
 import { getMsfsProducts } from "@/lib/store";
 import { useCurrency } from "@/components/CurrencyProvider";
 
@@ -86,7 +85,6 @@ export default function MsfsProductFilter({
 
       <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
         {filteredProducts.map((product) => {
-          const showMarketplaceBadge = product.hasMarketplaceTag || !product.isFree;
           return (
             <Link
               key={product.id}
@@ -115,47 +113,6 @@ export default function MsfsProductFilter({
                   alt={product.name}
                   className="absolute inset-0 z-0 w-full h-full object-cover opacity-70 group-hover:scale-105 transition-transform duration-500"
                 />
-
-                <div className="absolute top-3 left-3 right-3 z-20 flex items-center justify-between gap-2 flex-wrap">
-                  {showMarketplaceBadge ? (
-                    <span
-                      className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider px-2.5 py-1 rounded-full backdrop-blur-md"
-                      style={{
-                        background: "rgba(249, 115, 22, 0.22)",
-                        color: "#ff9b50",
-                        border: "1px solid rgba(249, 115, 22, 0.4)",
-                      }}
-                    >
-                      <Plane size={11} />
-                      Marketplace MSFS
-                    </span>
-                  ) : (
-                    <span
-                      className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider px-2.5 py-1 rounded-full backdrop-blur-md"
-                      style={{
-                        background: "rgba(34, 197, 94, 0.2)",
-                        color: "#4ade80",
-                        border: "1px solid rgba(34, 197, 94, 0.35)",
-                      }}
-                    >
-                      <Download size={11} />
-                      {isPt ? "Download Grátis" : "Freeware"}
-                    </span>
-                  )}
-
-                  {product.simulatorVersion && (
-                    <span
-                      className="text-[10px] font-bold px-2 py-0.5 rounded-full backdrop-blur-md"
-                      style={{
-                        background: "rgba(0,0,0,0.65)",
-                        color: "rgba(255,255,255,0.75)",
-                        border: "1px solid rgba(255,255,255,0.12)",
-                      }}
-                    >
-                      {product.simulatorVersion}
-                    </span>
-                  )}
-                </div>
               </div>
 
               <div className="p-4 flex items-center justify-between gap-3 relative z-20 bg-[#191919] -mt-[2px] rounded-b-2xl">
