@@ -56,12 +56,20 @@ rules_version = '2';
 //   - productId: string (required, immutable on update, 1..220 chars, matches ^[a-zA-Z0-9_-]+$) - MSFS slug or FiveM Tebex package ID
 //   - productType: string (required, immutable on update, enum: 'msfs' | 'fivem')
 //   - productName: string (required, immutable on update, 1..200 chars)
-//   - rating: int (required, immutable on update, 1..5)
+//   - category: string (optional, immutable on update, enum: 'Feedback' | 'Review' | 'Bug' | 'Question' | 'General')
+//   - rating: int (required, immutable on update, 0..5; 0 = comment without star rating, 1..5 = star review)
 //   - comment: string (required, immutable on update, 1..2000 chars)
+//   - photoUrl: string (optional, immutable on update; '' or valid image source <= 250000 chars)
 //   - authorId: string (required, immutable on update, 1..128 chars, non-whitespace) - Clerk user ID (no PII)
 //   - authorName: string (required, immutable on update, 1..80 chars) - Public display name (no PII)
 //   - authorAvatar: string (required, immutable on update; '' or valid avatar URL / safe relative path)
 //   - status: string (required; must be 'pending' on create; enum 'pending' | 'approved' | 'rejected' on update)
+//   - adminReply: map | null (optional, disallowed on create, mutable on update; null when cleared)
+//       When map, exact keys:
+//         - authorName: string (required, 1..80 chars)
+//         - authorAvatar: string (required; '' or valid avatar URL / safe relative path)
+//         - content: string (required, 1..2000 chars)
+//         - createdAt: string (required, ISO 8601 date string, 20..40 chars)
 //   - createdAt: string (required, immutable on update, ISO 8601 date string, 20..40 chars)
 //
 // SECURITY ARCHITECTURE NOTE:
@@ -472,6 +480,16 @@ service cloud.firestore {
     // Domain Validators: product_reviews
     // ===============================================================
 
+    function isValidProductReviewReply(reply) {
+      return isValidMap(reply, ['authorName', 'authorAvatar', 'content', 'createdAt']) &&
+        reply.keys().hasAll(['authorName', 'authorAvatar', 'content', 'createdAt']) &&
+        reply.authorName is string && reply.authorName.size() >= 1 && reply.authorName.size() <= 80 &&
+        reply.authorAvatar is string &&
+          (reply.authorAvatar == '' || isValidAvatarSource(reply.authorAvatar)) &&
+        reply.content is string && reply.content.size() >= 1 && reply.content.size() <= 2000 &&
+        isValidDateString(reply.createdAt);
+    }
+
     function isValidProductReview(data, reviewId) {
       return isValidReviewId(reviewId) &&
         hasOnlyAllowedFields([
@@ -479,12 +497,15 @@ service cloud.firestore {
           'productId',
           'productType',
           'productName',
+          'category',
           'rating',
           'comment',
+          'photoUrl',
           'authorId',
           'authorName',
           'authorAvatar',
           'status',
+          'adminReply',
           'createdAt'
         ]) &&
         hasRequiredFields([
@@ -504,34 +525,44 @@ service cloud.firestore {
         isValidId(data.productId) &&
         data.productType is string && data.productType in ['msfs', 'fivem'] &&
         validStringLength('productName', 1, 200) &&
-        data.rating is int && data.rating >= 1 && data.rating <= 5 &&
+        (!('category' in data) ||
+          (data.category is string &&
+           data.category in ['Feedback', 'Review', 'Bug', 'Question', 'General'])) &&
+        data.rating is int && data.rating >= 0 && data.rating <= 5 &&
         validStringLength('comment', 1, 2000) &&
+        (!('photoUrl' in data) ||
+          (data.photoUrl is string &&
+           (data.photoUrl == '' || isValidImageSource(data.photoUrl)))) &&
         validStringLength('authorId', 1, 128) &&
         data.authorId.matches("^[^\\s]+$") &&
         validStringLength('authorName', 1, 80) &&
         data.authorAvatar is string &&
           (data.authorAvatar == '' || isValidAvatarSource(data.authorAvatar)) &&
         data.status is string && data.status in ['pending', 'approved', 'rejected'] &&
+        (!('adminReply' in data) ||
+          data.adminReply == null ||
+          isValidProductReviewReply(data.adminReply)) &&
         isValidDateString(data.createdAt);
     }
 
-    // Admin review moderation: strictly permits changing ONLY `status`; all other fields immutable
+    // Admin review moderation: strictly permits changing ONLY `status` and/or `adminReply`;
+    // all other fields (including optional `category` and `photoUrl`) remain immutable.
     function isValidProductReviewModerationUpdate() {
-      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']) &&
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'adminReply']) &&
         areImmutableFieldsUnchanged([
           'id',
           'productId',
           'productType',
           'productName',
+          'category',
           'rating',
           'comment',
+          'photoUrl',
           'authorId',
           'authorName',
           'authorAvatar',
           'createdAt'
-        ]) &&
-        request.resource.data.status is string &&
-        request.resource.data.status in ['pending', 'approved', 'rejected'];
+        ]);
     }
 
     // ===============================================================
@@ -584,12 +615,13 @@ service cloud.firestore {
       //   once Clerk-to-Firebase Custom Token auth is implemented.
       // - Prefix update and delete with `isAdmin() &&` once Clerk-to-Firebase Custom Token auth is added.
       allow create: if isValidProductReview(request.resource.data, reviewId) &&
-        request.resource.data.status == 'pending';
+        request.resource.data.status == 'pending' &&
+        !('adminReply' in request.resource.data);
 
       allow update: if isValidProductReview(request.resource.data, reviewId) &&
         isValidProductReviewModerationUpdate();
 
-      allow delete: if isValidId(reviewId);
+      allow delete: if isValidReviewId(reviewId);
     }
 
     // ===============================================================

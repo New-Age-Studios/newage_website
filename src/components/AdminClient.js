@@ -22,6 +22,8 @@ import {
   Clock,
   MessageSquare,
   Gamepad2,
+  Send,
+  Reply,
 } from "lucide-react";
 import { assetPath } from "@/lib/base-path";
 import {
@@ -34,6 +36,7 @@ import {
   deleteForumComment,
   getAllProductReviews,
   moderateProductReview,
+  replyToProductReview,
   deleteProductReview,
 } from "@/lib/store";
 import { parseLocalizedDescription } from "@/lib/tebex";
@@ -95,6 +98,8 @@ function AdminDashboard({
   const [moderationSection, setModerationSection] = useState("reviews"); // "reviews" | "forum_comments"
   const [reviewStatusFilter, setReviewStatusFilter] = useState("pending"); // "pending" | "approved" | "rejected" | "all"
   const [reviewTypeFilter, setReviewTypeFilter] = useState("all"); // "all" | "msfs" | "fivem"
+  const [replyDrafts, setReplyDrafts] = useState({});
+  const [openReplyId, setOpenReplyId] = useState("");
   const [productForm, setProductForm] = useState(EMPTY_PRODUCT);
   const [postForm, setPostForm] = useState(EMPTY_POST);
   const [feedback, setFeedback] = useState("");
@@ -287,6 +292,32 @@ function AdminDashboard({
       await deleteProductReview(reviewId);
       setReviews((prev) => prev.filter((r) => r.id !== reviewId));
       notify(isPt ? "Avaliação excluída." : "Review deleted.");
+    });
+  };
+
+  const handleSaveReviewReply = (reviewId) => {
+    const content = (replyDrafts[reviewId] || "").trim();
+    startTransition(async () => {
+      const savedReply = await replyToProductReview(reviewId, {
+        authorName: "New Age Studios",
+        authorAvatar: "/na-studios.svg",
+        content,
+      });
+      setReviews((prev) =>
+        prev.map((r) =>
+          r.id === reviewId ? { ...r, adminReply: savedReply } : r
+        )
+      );
+      setOpenReplyId("");
+      notify(
+        savedReply
+          ? isPt
+            ? "Resposta oficial publicada!"
+            : "Official reply published!"
+          : isPt
+          ? "Resposta removida."
+          : "Reply removed."
+      );
     });
   };
 
@@ -1413,20 +1444,31 @@ function AdminDashboard({
                               <span className="text-sm font-bold text-white">
                                 {rev.authorName}
                               </span>
-                              <div className="inline-flex items-center gap-0.5">
-                                {[1, 2, 3, 4, 5].map((n) => (
-                                  <Star
-                                    key={n}
-                                    size={13}
-                                    className={
-                                      n <= rev.rating
-                                        ? "text-[#f97316]"
-                                        : "text-white/15"
-                                    }
-                                    fill={n <= rev.rating ? "#f97316" : "none"}
-                                  />
-                                ))}
-                              </div>
+                              {rev.category && (
+                                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/10 text-white/75">
+                                  {rev.category}
+                                </span>
+                              )}
+                              {Number(rev.rating) > 0 ? (
+                                <div className="inline-flex items-center gap-0.5">
+                                  {[1, 2, 3, 4, 5].map((n) => (
+                                    <Star
+                                      key={n}
+                                      size={13}
+                                      className={
+                                        n <= rev.rating
+                                          ? "text-[#facc15]"
+                                          : "text-white/15"
+                                      }
+                                      fill={n <= rev.rating ? "#facc15" : "none"}
+                                    />
+                                  ))}
+                                </div>
+                              ) : (
+                                <span className="text-[10px] text-white/40">
+                                  {isPt ? "(sem estrelas)" : "(no rating)"}
+                                </span>
+                              )}
                               <span className="text-[11px] text-white/35">
                                 {rev.createdAt
                                   ? new Date(rev.createdAt).toLocaleString(
@@ -1474,11 +1516,101 @@ function AdminDashboard({
                         </span>
                       </div>
 
-                      <p className="text-sm text-white/80 leading-relaxed whitespace-pre-line bg-black/30 p-4 rounded-xl border border-white/5">
+                      <p className="text-sm text-white/80 leading-relaxed whitespace-pre-line break-words [overflow-wrap:anywhere] bg-black/30 p-4 rounded-xl border border-white/5">
                         {rev.comment}
                       </p>
 
+                      {rev.photoUrl && (
+                        <a
+                          href={rev.photoUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="block w-fit"
+                        >
+                          <img
+                            src={rev.photoUrl}
+                            alt="User attachment"
+                            className="max-h-40 rounded-xl border border-white/10 object-cover"
+                          />
+                        </a>
+                      )}
+
+                      {rev.adminReply?.content && openReplyId !== rev.id && (
+                        <div className="pl-4 border-l-2 border-[#f97316]/50 text-xs text-white/75">
+                          <span className="font-bold text-orange-400">
+                            {rev.adminReply.authorName || "New Age Studios"}:
+                          </span>{" "}
+                          <span className="break-words [overflow-wrap:anywhere]">
+                            {rev.adminReply.content}
+                          </span>
+                        </div>
+                      )}
+
+                      {openReplyId === rev.id && (
+                        <div className="flex flex-col gap-2 p-3.5 rounded-xl bg-black/30 border border-white/10">
+                          <textarea
+                            rows={2}
+                            maxLength={2000}
+                            placeholder={
+                              isPt
+                                ? "Escreva a resposta oficial da New Age Studios (deixe vazio para remover)..."
+                                : "Write an official New Age Studios reply (leave empty to remove)..."
+                            }
+                            value={replyDrafts[rev.id] ?? ""}
+                            onChange={(e) =>
+                              setReplyDrafts((prev) => ({
+                                ...prev,
+                                [rev.id]: e.target.value,
+                              }))
+                            }
+                            className="w-full px-3 py-2 rounded-lg text-xs sm:text-sm text-white bg-white/5 border border-white/10 outline-none focus:border-[#f97316]"
+                          />
+                          <div className="flex justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setOpenReplyId("")}
+                              className="px-3 py-1.5 rounded-lg text-xs font-semibold text-white/55 hover:text-white cursor-pointer"
+                            >
+                              {isPt ? "Cancelar" : "Cancel"}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isPending}
+                              onClick={() => handleSaveReviewReply(rev.id)}
+                              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold text-white cursor-pointer disabled:opacity-40"
+                              style={{ background: "#f97316" }}
+                            >
+                              <Send size={12} />
+                              {isPt ? "Salvar Resposta" : "Save Reply"}
+                            </button>
+                          </div>
+                        </div>
+                      )}
+
                       <div className="flex flex-wrap items-center justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setReplyDrafts((prev) => ({
+                              ...prev,
+                              [rev.id]:
+                                prev[rev.id] ?? rev.adminReply?.content ?? "",
+                            }));
+                            setOpenReplyId(
+                              openReplyId === rev.id ? "" : rev.id
+                            );
+                          }}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-white/75 bg-white/[0.05] border border-white/10 hover:bg-white/10 transition-colors cursor-pointer"
+                        >
+                          <Reply size={14} />
+                          {rev.adminReply?.content
+                            ? isPt
+                              ? "Editar resposta"
+                              : "Edit reply"
+                            : isPt
+                            ? "Responder"
+                            : "Reply"}
+                        </button>
                         {rev.status !== "approved" && (
                           <button
                             type="button"
@@ -1565,7 +1697,7 @@ function AdminDashboard({
                               : ""}
                           </span>
                         </div>
-                        <p className="text-sm text-white/75 leading-relaxed">
+                        <p className="text-sm text-white/75 leading-relaxed whitespace-pre-line break-words [overflow-wrap:anywhere]">
                           {c.content}
                         </p>
                       </div>

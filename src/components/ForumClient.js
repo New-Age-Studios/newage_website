@@ -373,7 +373,7 @@ export default function ForumClient({ initialPosts = [], lang = "en" }) {
                                   : ""}
                               </span>
                             </div>
-                            <p className="text-xs sm:text-sm text-white/75 leading-relaxed">
+                            <p className="text-xs sm:text-sm text-white/75 leading-relaxed whitespace-pre-line break-words [overflow-wrap:anywhere]">
                               {c.content}
                             </p>
                           </div>

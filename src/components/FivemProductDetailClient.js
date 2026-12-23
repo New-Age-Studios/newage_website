@@ -5,11 +5,13 @@ import Link from "next/link";
 import { ChevronRight, Check, AlertTriangle } from "lucide-react";
 import { getPackages, parseLocalizedDescription } from "@/lib/tebex";
 import { getBasketData } from "@/lib/cart-client";
+import { getProductReviews } from "@/lib/store";
 import ClientAddToCart from "@/components/ClientAddToCart";
 import FreeTrialButton from "@/components/FreeTrialButton";
 import KofiDonateButton from "@/components/KofiDonateButton";
 import ProductGallery from "@/components/ProductGallery";
 import ProductReviewsSection from "@/components/ProductReviewsSection";
+import UserReviewsCard from "@/components/UserReviewsCard";
 import { useCurrency } from "@/components/CurrencyProvider";
 
 export default function FivemProductDetailClient({
@@ -28,6 +30,8 @@ export default function FivemProductDetailClient({
   );
   const [basket, setBasket] = useState(null);
   const [loading, setLoading] = useState(!initialProduct);
+  const [reviews, setReviews] = useState([]);
+  const [reviewsLoading, setReviewsLoading] = useState(true);
 
   useEffect(() => {
     let active = true;
@@ -42,6 +46,16 @@ export default function FivemProductDetailClient({
       .catch(() => {})
       .finally(() => {
         if (active) setLoading(false);
+      });
+
+    setReviewsLoading(true);
+    getProductReviews(productId, "fivem")
+      .then((items) => {
+        if (active && Array.isArray(items)) setReviews(items);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setReviewsLoading(false);
       });
 
     const loadBasket = () => {
@@ -299,6 +313,9 @@ export default function FivemProductDetailClient({
               </div>
             </div>
 
+            {/* User Reviews Breakdown Card (Right Sidebar) */}
+            <UserReviewsCard reviews={reviews} lang={lang} />
+
             {/* Related scripts */}
             <div
               className="mt-4 rounded-2xl p-5"
@@ -385,6 +402,9 @@ export default function FivemProductDetailClient({
               productId={product.id}
               productType="fivem"
               productName={product.name}
+              reviews={reviews}
+              loading={reviewsLoading}
+              onReviewAdded={(saved) => setReviews((prev) => [saved, ...prev])}
               lang={lang}
             />
           </div>

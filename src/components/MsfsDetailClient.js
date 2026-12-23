@@ -3,12 +3,13 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { ChevronRight, Check, Plane, Download } from "lucide-react";
-import { getMsfsProducts } from "@/lib/store";
+import { getMsfsProducts, getProductReviews } from "@/lib/store";
 import { parseLocalizedDescription } from "@/lib/tebex";
 import ProductGallery from "@/components/ProductGallery";
 import MsfsPurchasePanel from "@/components/MsfsPurchasePanel";
 import KofiDonateButton from "@/components/KofiDonateButton";
 import ProductReviewsSection from "@/components/ProductReviewsSection";
+import UserReviewsCard from "@/components/UserReviewsCard";
 import { useCurrency } from "@/components/CurrencyProvider";
 
 export default function MsfsDetailClient({
@@ -27,6 +28,8 @@ export default function MsfsDetailClient({
       null
   );
   const [loading, setLoading] = useState(!initialProduct);
+  const [reviews, setReviews] = useState([]);
+  const [reviewsLoading, setReviewsLoading] = useState(true);
 
   useEffect(() => {
     let active = true;
@@ -41,6 +44,17 @@ export default function MsfsDetailClient({
       .finally(() => {
         if (active) setLoading(false);
       });
+
+    setReviewsLoading(true);
+    getProductReviews(productId, "msfs")
+      .then((items) => {
+        if (active && Array.isArray(items)) setReviews(items);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setReviewsLoading(false);
+      });
+
     return () => {
       active = false;
     };
@@ -297,6 +311,9 @@ export default function MsfsDetailClient({
               </div>
             </div>
 
+            {/* User Reviews Breakdown Card (Right Sidebar) */}
+            <UserReviewsCard reviews={reviews} lang={lang} />
+
             {/* Related MSFS Addons */}
             <div
               className="mt-4 rounded-2xl p-5"
@@ -383,6 +400,9 @@ export default function MsfsDetailClient({
               productId={product.id}
               productType="msfs"
               productName={product.name}
+              reviews={reviews}
+              loading={reviewsLoading}
+              onReviewAdded={(saved) => setReviews((prev) => [saved, ...prev])}
               lang={lang}
             />
           </div>

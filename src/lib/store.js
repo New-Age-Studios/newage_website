@@ -465,15 +465,25 @@ export async function submitProductReview({
   productId,
   productType,
   productName,
-  rating,
+  category = "General",
+  rating = 0,
   comment,
+  photoUrl = "",
   authorId,
   authorName,
   authorAvatar = "",
 }) {
   const cleanComment = String(comment || "").trim();
-  const safeRating = Math.min(5, Math.max(1, Math.round(Number(rating) || 5)));
+  const parsedRating = Number(rating) || 0;
+  const safeRating =
+    parsedRating <= 0 ? 0 : Math.min(5, Math.max(1, Math.round(parsedRating)));
   const safeType = productType === "fivem" ? "fivem" : "msfs";
+  const allowedCategories = ["Feedback", "Review", "Bug", "Question", "General"];
+  const safeCategory = allowedCategories.includes(category)
+    ? category
+    : safeRating > 0
+    ? "Review"
+    : "General";
   const safeProductId = String(productId || "").trim();
   if (!safeProductId || !cleanComment) {
     throw new Error("Missing review fields");
@@ -486,8 +496,10 @@ export async function submitProductReview({
     productId: safeProductId,
     productType: safeType,
     productName: String(productName || safeProductId).trim().slice(0, 200),
+    category: safeCategory,
     rating: safeRating,
     comment: cleanComment.slice(0, 2000),
+    photoUrl: String(photoUrl || "").trim(),
     authorId: String(authorId || "user").trim().slice(0, 128),
     authorName: String(authorName || "Community Member").trim().slice(0, 80),
     authorAvatar: String(authorAvatar || "").trim(),
@@ -523,6 +535,33 @@ export async function moderateProductReview(reviewId, status) {
   );
 
   return true;
+}
+
+export async function replyToProductReview(
+  reviewId,
+  { authorName = "New Age Studios", authorAvatar = "/na-studios.svg", content }
+) {
+  const clean = String(content || "").trim().slice(0, 2000);
+  const adminReply = clean
+    ? {
+        authorName: String(authorName || "New Age Studios").trim().slice(0, 80),
+        authorAvatar: String(authorAvatar || "/na-studios.svg").trim(),
+        content: clean,
+        createdAt: new Date().toISOString(),
+      }
+    : null;
+
+  if (isFirebaseConfigured && db) {
+    await updateDoc(doc(db, "product_reviews", reviewId), { adminReply });
+  }
+
+  const current = readBrowserCache(LOCAL_REVIEWS_KEY, []);
+  writeBrowserCache(
+    LOCAL_REVIEWS_KEY,
+    current.map((r) => (r.id === reviewId ? { ...r, adminReply } : r))
+  );
+
+  return adminReply;
 }
 
 export async function deleteProductReview(reviewId) {
