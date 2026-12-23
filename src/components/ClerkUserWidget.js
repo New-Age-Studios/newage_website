@@ -1,21 +1,73 @@
 "use client";
 
 import { useState } from "react";
-import { useUser, SignInButton, UserButton } from "@clerk/react";
+import { useUser, useClerk, SignInButton } from "@clerk/react";
 import { useAppAuth, isClerkConfigured } from "./ClerkProviderWrapper";
-import { LogIn, LogOut, User, X } from "lucide-react";
+import { LogIn, LogOut, Settings, User, X } from "lucide-react";
 
 function RealClerkWidget({ lang, label }) {
   const { isSignedIn, user } = useUser();
+  const { openUserProfile, signOut } = useClerk();
+  const [signingOut, setSigningOut] = useState(false);
   const isPt = lang === "pt-br";
 
   if (isSignedIn) {
+    const displayName =
+      user?.fullName || user?.username || user?.firstName || "User";
+
+    const handleSignOut = async () => {
+      if (signingOut) return;
+      setSigningOut(true);
+      try {
+        await signOut();
+      } finally {
+        setSigningOut(false);
+      }
+    };
+
     return (
-      <div className="flex items-center gap-2.5 bg-white/5 border border-white/10 rounded-xl px-3 py-1.5">
-        <UserButton />
-        <span className="text-xs font-bold text-white">
-          {user?.fullName || user?.username || user?.firstName || "User"}
-        </span>
+      <div className="inline-flex items-center gap-2 bg-white/[0.05] border border-white/10 rounded-xl pl-2 pr-1.5 py-1.5">
+        <div className="flex items-center gap-2 min-w-0 pr-1">
+          {user?.imageUrl ? (
+            <img
+              src={user.imageUrl}
+              alt={displayName}
+              className="w-7 h-7 rounded-full object-cover border border-white/15 shrink-0"
+            />
+          ) : (
+            <div className="w-7 h-7 rounded-full bg-[#f97316] text-white font-bold text-xs flex items-center justify-center shrink-0">
+              {displayName.charAt(0).toUpperCase()}
+            </div>
+          )}
+          <span className="text-xs font-bold text-white truncate max-w-[140px]">
+            {displayName}
+          </span>
+        </div>
+
+        <span className="w-px h-4 bg-white/10 shrink-0" aria-hidden="true" />
+
+        <button
+          type="button"
+          onClick={() => openUserProfile()}
+          title={isPt ? "Configurações da conta" : "Account settings"}
+          aria-label={isPt ? "Configurações da conta" : "Account settings"}
+          className="p-1.5 rounded-lg text-white/60 hover:text-[#f97316] hover:bg-white/10 transition-colors cursor-pointer shrink-0"
+        >
+          <Settings size={14} />
+        </button>
+
+        <button
+          type="button"
+          onClick={handleSignOut}
+          disabled={signingOut}
+          title={isPt ? "Sair" : "Sign out"}
+          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-white/65 hover:text-red-400 hover:bg-red-500/10 transition-colors disabled:opacity-40 cursor-pointer shrink-0"
+        >
+          <LogOut size={13} />
+          <span className="hidden sm:inline">
+            {isPt ? "Sair" : "Sign out"}
+          </span>
+        </button>
       </div>
     );
   }
