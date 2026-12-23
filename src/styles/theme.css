@@ -347,9 +347,64 @@ input[type="number"] {
 
 .cl-modalContent {
   margin: auto !important;
+  width: auto !important;
+  max-width: calc(100vw - 32px) !important;
   display: flex !important;
   align-items: center !important;
   justify-content: center !important;
+}
+
+/* Keep SignIn / SignUp compact while giving Account (UserProfile) full spacious width */
+.cl-signIn-root,
+.cl-signUp-root {
+  width: 100%;
+  max-width: 420px;
+}
+
+.cl-signIn-root .cl-cardBox,
+.cl-signUp-root .cl-cardBox {
+  width: 100% !important;
+  max-width: 420px !important;
+}
+
+.cl-userProfile-root {
+  width: min(880px, calc(100vw - 32px)) !important;
+  max-width: 880px !important;
+}
+
+.cl-userProfile-root .cl-cardBox {
+  width: 100% !important;
+  max-width: 880px !important;
+  min-height: 540px;
+  max-height: min(680px, calc(100vh - 48px)) !important;
+}
+
+.cl-userProfile-root .cl-navbar {
+  background: #111114 !important;
+  border-right: 1px solid rgba(255, 255, 255, 0.08) !important;
+}
+
+.cl-userProfile-root .cl-pageScrollBox {
+  background: #161619 !important;
+}
+
+.cl-userProfile-root .cl-profileSectionTitleText,
+.cl-userProfile-root .cl-headerTitle {
+  color: #ffffff !important;
+}
+
+.cl-userProfile-root .cl-profileSectionContent {
+  color: #e4e4e7 !important;
+}
+
+.cl-userProfile-root .cl-profileSectionPrimaryButton,
+.cl-userProfile-root .cl-accordionTriggerButton {
+  color: #fb923c !important;
+}
+
+.cl-userProfile-root .cl-profileSectionPrimaryButton:hover,
+.cl-userProfile-root .cl-accordionTriggerButton:hover {
+  background-color: rgba(249, 115, 22, 0.1) !important;
 }
 
 .cl-modalContent .cl-cardBox {
@@ -382,13 +437,15 @@ input[type="number"] {
   transform: translateY(-1px);
 }
 
-/* Force GitHub icon to crisp pure white on dark background */
+/* Force GitHub icon to crisp pure white on dark background (SignIn + Account Connected Accounts) */
 .cl-socialButtonsProviderIcon__github,
 .cl-socialButtonsIconButton__github img,
 .cl-socialButtonsBlockButton__github img,
 .cl-providerIcon__github,
 .cl-socialButtons img[src*="github" i],
-.cl-socialButtons img[alt*="github" i] {
+.cl-socialButtons img[alt*="github" i],
+.cl-userProfile-root img[src*="github" i],
+.cl-userProfile-root img[alt*="github" i] {
   filter: brightness(0) invert(1) !important;
 }
 

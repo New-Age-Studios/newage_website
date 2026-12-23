@@ -37,9 +37,6 @@ export const CLERK_DARK_APPEARANCE = {
     borderRadius: "0.75rem",
   },
   elements: {
-    rootBox: {
-      width: "100%",
-    },
     modalBackdrop: {
       backgroundColor: "rgba(10, 10, 14, 0.56)",
       backdropFilter: "blur(12px) saturate(130%)",
@@ -51,13 +48,13 @@ export const CLERK_DARK_APPEARANCE = {
     },
     modalContent: {
       margin: "auto",
+      width: "auto",
+      maxWidth: "calc(100vw - 32px)",
     },
     modalCloseButton: {
       color: "rgba(255,255,255,0.65)",
     },
     cardBox: {
-      width: "100%",
-      maxWidth: "420px",
       boxShadow: "0 28px 80px rgba(0,0,0,0.7)",
       border: "1px solid rgba(255,255,255,0.1)",
       borderRadius: "1.125rem",
@@ -68,6 +65,13 @@ export const CLERK_DARK_APPEARANCE = {
       border: "none",
       boxShadow: "none",
       padding: "2rem",
+    },
+    navbar: {
+      backgroundColor: "#111114",
+      borderRight: "1px solid rgba(255,255,255,0.08)",
+    },
+    pageScrollBox: {
+      backgroundColor: "#161619",
     },
     headerTitle: {
       color: "#ffffff",
