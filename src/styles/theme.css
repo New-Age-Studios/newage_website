@@ -333,3 +333,70 @@ input[type="number"]::-webkit-inner-spin-button {
 input[type="number"] {
   -moz-appearance: textfield;
 }
+
+/* Clerk Auth Modal & Social Buttons Polish */
+.cl-modalBackdrop {
+  background-color: rgba(10, 10, 14, 0.56) !important;
+  backdrop-filter: blur(12px) saturate(130%) !important;
+  -webkit-backdrop-filter: blur(12px) saturate(130%) !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 24px !important;
+}
+
+.cl-modalContent {
+  margin: auto !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+
+.cl-modalContent .cl-cardBox {
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.1) !important;
+  animation: modal-pop 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.cl-modalCloseButton {
+  color: rgba(255, 255, 255, 0.65) !important;
+  border-radius: 9999px !important;
+  transition: background-color 150ms ease, color 150ms ease !important;
+}
+
+.cl-modalCloseButton:hover {
+  color: #ffffff !important;
+  background-color: rgba(255, 255, 255, 0.1) !important;
+}
+
+.cl-socialButtonsIconButton,
+.cl-socialButtonsBlockButton {
+  background-color: #222227 !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  transition: background-color 150ms ease, border-color 150ms ease, transform 150ms ease !important;
+}
+
+.cl-socialButtonsIconButton:hover,
+.cl-socialButtonsBlockButton:hover {
+  background-color: #2c2c34 !important;
+  border-color: rgba(249, 115, 22, 0.45) !important;
+  transform: translateY(-1px);
+}
+
+/* Force GitHub icon to crisp pure white on dark background */
+.cl-socialButtonsProviderIcon__github,
+.cl-socialButtonsIconButton__github img,
+.cl-socialButtonsBlockButton__github img,
+.cl-providerIcon__github,
+.cl-socialButtons img[src*="github" i],
+.cl-socialButtons img[alt*="github" i] {
+  filter: brightness(0) invert(1) !important;
+}
+
+.cl-formFieldInput:focus {
+  border-color: #f97316 !important;
+  box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.22) !important;
+}
+
+.cl-formButtonPrimary:hover {
+  filter: brightness(1.08);
+}
