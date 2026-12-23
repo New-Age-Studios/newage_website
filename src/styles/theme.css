@@ -334,11 +334,11 @@ input[type="number"] {
   -moz-appearance: textfield;
 }
 
-/* Clerk Auth Modal & Social Buttons Polish */
+/* Clerk Auth Modal & Social Buttons Polish (aligned to New Age Studios #141414 / #191919 / #f97316 palette) */
 .cl-modalBackdrop {
-  background-color: rgba(10, 10, 14, 0.56) !important;
-  backdrop-filter: blur(12px) saturate(130%) !important;
-  -webkit-backdrop-filter: blur(12px) saturate(130%) !important;
+  background-color: rgba(12, 12, 12, 0.62) !important;
+  backdrop-filter: blur(12px) saturate(120%) !important;
+  -webkit-backdrop-filter: blur(12px) saturate(120%) !important;
   display: flex !important;
   align-items: center !important;
   justify-content: center !important;
@@ -377,38 +377,74 @@ input[type="number"] {
   max-width: 880px !important;
   min-height: 540px;
   max-height: min(680px, calc(100vh - 48px)) !important;
+  background: #141414 !important;
 }
 
 .cl-userProfile-root .cl-navbar {
-  background: #111114 !important;
-  border-right: 1px solid rgba(255, 255, 255, 0.08) !important;
+  background: #141414 !important;
+  border-right: 1px solid rgba(255, 255, 255, 0.07) !important;
+}
+
+.cl-userProfile-root .cl-navbarButton {
+  color: rgba(255, 255, 255, 0.6) !important;
+  border-radius: 0.75rem !important;
+  border: 1px solid transparent !important;
+  transition: all 150ms ease !important;
+}
+
+.cl-userProfile-root .cl-navbarButton:hover {
+  background: rgba(255, 255, 255, 0.04) !important;
+  color: #f2f2f2 !important;
+}
+
+.cl-userProfile-root .cl-navbarButton[data-active="true"] {
+  background: rgba(249, 115, 22, 0.14) !important;
+  border-color: rgba(249, 115, 22, 0.3) !important;
+  color: #f97316 !important;
 }
 
 .cl-userProfile-root .cl-pageScrollBox {
-  background: #161619 !important;
+  background: #191919 !important;
+}
+
+.cl-userProfile-root .cl-profileSection {
+  border-color: rgba(255, 255, 255, 0.07) !important;
 }
 
 .cl-userProfile-root .cl-profileSectionTitleText,
 .cl-userProfile-root .cl-headerTitle {
-  color: #ffffff !important;
+  color: #f2f2f2 !important;
 }
 
 .cl-userProfile-root .cl-profileSectionContent {
-  color: #e4e4e7 !important;
+  color: #e5e5e5 !important;
+}
+
+.cl-userProfile-root .cl-badge {
+  background: rgba(249, 115, 22, 0.14) !important;
+  color: #fb923c !important;
+  border: 1px solid rgba(249, 115, 22, 0.28) !important;
+  font-weight: 700 !important;
 }
 
 .cl-userProfile-root .cl-profileSectionPrimaryButton,
 .cl-userProfile-root .cl-accordionTriggerButton {
-  color: #fb923c !important;
+  color: #f97316 !important;
 }
 
 .cl-userProfile-root .cl-profileSectionPrimaryButton:hover,
 .cl-userProfile-root .cl-accordionTriggerButton:hover {
-  background-color: rgba(249, 115, 22, 0.1) !important;
+  background-color: rgba(249, 115, 22, 0.12) !important;
+}
+
+.cl-userProfile-root .cl-menuList,
+.cl-userProfile-root .cl-actionCard {
+  background: #1f1f1f !important;
+  border: 1px solid rgba(255, 255, 255, 0.09) !important;
 }
 
 .cl-modalContent .cl-cardBox {
-  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.1) !important;
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.09) !important;
   animation: modal-pop 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
@@ -419,20 +455,20 @@ input[type="number"] {
 }
 
 .cl-modalCloseButton:hover {
-  color: #ffffff !important;
-  background-color: rgba(255, 255, 255, 0.1) !important;
+  color: #f2f2f2 !important;
+  background-color: rgba(255, 255, 255, 0.08) !important;
 }
 
 .cl-socialButtonsIconButton,
 .cl-socialButtonsBlockButton {
-  background-color: #222227 !important;
-  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  background-color: #222222 !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
   transition: background-color 150ms ease, border-color 150ms ease, transform 150ms ease !important;
 }
 
 .cl-socialButtonsIconButton:hover,
 .cl-socialButtonsBlockButton:hover {
-  background-color: #2c2c34 !important;
+  background-color: #2a2a2a !important;
   border-color: rgba(249, 115, 22, 0.45) !important;
   transform: translateY(-1px);
 }
