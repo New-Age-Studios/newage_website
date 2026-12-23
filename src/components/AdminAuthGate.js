@@ -10,7 +10,6 @@ import {
   ArrowLeft,
   Loader2,
   Shield,
-  KeyRound,
   Plane,
   MessageSquareCode,
   Globe,
@@ -387,40 +386,6 @@ function ClerkAdminGate({ lang, children }) {
               {email}
             </div>
           )}
-
-          <div className="mt-5 p-4 rounded-xl bg-white/[0.025] border border-white/[0.08] text-left text-xs text-white/55 leading-relaxed">
-            <p className="font-bold text-white/85 mb-1.5 flex items-center gap-1.5">
-              <KeyRound size={13} className="text-[#f97316]" />
-              {isPt ? "Como autorizar esta conta:" : "How to authorize this account:"}
-            </p>
-            <p>
-              {isPt ? (
-                <>
-                  No Clerk Dashboard, abra{" "}
-                  <strong className="text-white/90">
-                    Users → sua conta → Metadata → Public metadata
-                  </strong>{" "}
-                  e salve{" "}
-                  <code className="px-1.5 py-0.5 rounded bg-black/50 text-orange-400">
-                    {'{"role": "admin"}'}
-                  </code>{" "}
-                  — depois atualize esta página.
-                </>
-              ) : (
-                <>
-                  In the Clerk Dashboard, open{" "}
-                  <strong className="text-white/90">
-                    Users → your account → Metadata → Public metadata
-                  </strong>{" "}
-                  and save{" "}
-                  <code className="px-1.5 py-0.5 rounded bg-black/50 text-orange-400">
-                    {'{"role": "admin"}'}
-                  </code>{" "}
-                  — then reload this page.
-                </>
-              )}
-            </p>
-          </div>
 
           <div className="mt-6 flex flex-col sm:flex-row gap-3">
             <SignOutButton redirectUrl={adminUrl}>
