@@ -135,6 +135,37 @@ export async function saveMsfsProduct(payload) {
     description = `<!-- ${payload.youtubeUrl.trim()} -->${description}`;
   }
 
+  const nowIso = new Date().toISOString();
+  const normalizedVersions = Array.isArray(payload.versions)
+    ? payload.versions
+        .filter((v) => v && v.version && v.changelog)
+        .slice(0, 30)
+        .map((v, idx) => ({
+          id:
+            String(v.id || `ver-${Date.now()}-${idx}`)
+              .replace(/[^a-zA-Z0-9_-]/g, "")
+              .slice(0, 64) || `ver-${idx}`,
+          version: String(v.version).trim().slice(0, 40),
+          date: String(v.date || nowIso.slice(0, 10)).trim().slice(0, 40),
+          changelog: String(v.changelog).trim().slice(0, 6000),
+        }))
+    : [];
+
+  let existingProduct = null;
+  if (isFirebaseConfigured && db && payload.id?.trim()) {
+    try {
+      const existingSnap = await getDoc(doc(db, "msfs_products", id));
+      if (existingSnap.exists()) {
+        existingProduct = existingSnap.data();
+      }
+    } catch {}
+  }
+
+  const latestVersionStr =
+    normalizedVersions[0]?.version ||
+    String(payload.version || "").trim().slice(0, 40) ||
+    "";
+
   const product = {
     id,
     name: payload.name?.trim() || "Untitled MSFS Addon",
@@ -152,7 +183,14 @@ export async function saveMsfsProduct(payload) {
     image: mainImage,
     media: allImages,
     description,
-    createdAt: payload.createdAt || new Date().toISOString(),
+    version: latestVersionStr,
+    fileSize: isFree ? String(payload.fileSize || "").trim().slice(0, 40) : "",
+    versions: normalizedVersions,
+    downloads: existingProduct?.downloads ?? payload.downloads ?? 0,
+    uniqueDownloads:
+      existingProduct?.uniqueDownloads ?? payload.uniqueDownloads ?? 0,
+    createdAt: existingProduct?.createdAt || payload.createdAt || nowIso,
+    updatedAt: nowIso,
   };
 
   if (isFirebaseConfigured && db) {
@@ -189,6 +227,62 @@ export async function deleteMsfsProduct(id) {
     current.filter((p) => p.id !== id)
   );
   return true;
+}
+
+export async function trackMsfsDownload(productId) {
+  const pid = String(productId || "").trim();
+  if (!pid) return null;
+
+  const uniqueStorageKey = `na_msfs_dl_${pid}`;
+  let isUnique = false;
+  if (typeof window !== "undefined") {
+    try {
+      if (!localStorage.getItem(uniqueStorageKey)) {
+        isUnique = true;
+        localStorage.setItem(uniqueStorageKey, "1");
+      }
+    } catch {}
+  }
+
+  let nextDownloads = null;
+  let nextUnique = null;
+
+  if (isFirebaseConfigured && db) {
+    try {
+      const ref = doc(db, "msfs_products", pid);
+      const snap = await getDoc(ref);
+      if (snap.exists()) {
+        const data = snap.data();
+        const prevDl = typeof data.downloads === "number" ? data.downloads : 0;
+        const prevUniq =
+          typeof data.uniqueDownloads === "number" ? data.uniqueDownloads : 0;
+        nextDownloads = prevDl + 1;
+        nextUnique = isUnique ? prevUniq + 1 : prevUniq;
+        await updateDoc(ref, {
+          downloads: nextDownloads,
+          uniqueDownloads: nextUnique,
+        });
+      }
+    } catch (err) {
+      console.error("Firestore trackMsfsDownload error:", err);
+    }
+  }
+
+  const current = readBrowserCache(LOCAL_MSFS_KEY, getInitialMsfsProducts());
+  const next = current.map((p) => {
+    if (p.id === pid) {
+      const dl = nextDownloads ?? (p.downloads || 0) + 1;
+      const uniq =
+        nextUnique ?? (p.uniqueDownloads || 0) + (isUnique ? 1 : 0);
+      nextDownloads = dl;
+      nextUnique = uniq;
+      return { ...p, downloads: dl, uniqueDownloads: uniq };
+    }
+    return p;
+  });
+  writeBrowserCache(LOCAL_MSFS_KEY, next);
+
+  return { downloads: nextDownloads, uniqueDownloads: nextUnique };
 }
 
 // ==========================================
@@ -576,4 +670,119 @@ export async function deleteProductReview(reviewId) {
   );
 
   return true;
+}
+
+export async function addUserReplyToReview(
+  reviewId,
+  { authorId, authorName, authorAvatar = "", content }
+) {
+  const clean = String(content || "").trim().slice(0, 1500);
+  if (!clean) throw new Error("Empty reply");
+
+  const rand = Math.random().toString(36).slice(2, 8);
+  const newReply = {
+    id: `rep-${Date.now()}-${rand}`,
+    authorId: String(authorId || "user").trim().slice(0, 128),
+    authorName: String(authorName || "Community Member").trim().slice(0, 80),
+    authorAvatar: String(authorAvatar || "").trim(),
+    isAdmin: false,
+    status: "pending",
+    content: clean,
+    createdAt: new Date().toISOString(),
+  };
+
+  let nextReplies = [newReply];
+
+  if (isFirebaseConfigured && db) {
+    const ref = doc(db, "product_reviews", reviewId);
+    const snap = await getDoc(ref);
+    if (!snap.exists()) throw new Error("Review not found");
+    const prev = Array.isArray(snap.data().replies) ? snap.data().replies : [];
+    if (prev.length >= 30) {
+      throw new Error("Reply limit reached on this comment.");
+    }
+    nextReplies = [...prev, newReply];
+    await updateDoc(ref, { replies: nextReplies });
+  }
+
+  const current = readBrowserCache(LOCAL_REVIEWS_KEY, []);
+  writeBrowserCache(
+    LOCAL_REVIEWS_KEY,
+    current.map((r) =>
+      r.id === reviewId
+        ? { ...r, replies: [...(Array.isArray(r.replies) ? r.replies : []), newReply] }
+        : r
+    )
+  );
+
+  return newReply;
+}
+
+export async function moderateReviewReply(reviewId, replyId, nextStatus) {
+  const safeStatus = ["approved", "rejected", "pending"].includes(nextStatus)
+    ? nextStatus
+    : "pending";
+  let updatedReplies = null;
+
+  if (isFirebaseConfigured && db) {
+    const ref = doc(db, "product_reviews", reviewId);
+    const snap = await getDoc(ref);
+    if (snap.exists()) {
+      const prev = Array.isArray(snap.data().replies) ? snap.data().replies : [];
+      updatedReplies = prev.map((rep) =>
+        rep.id === replyId ? { ...rep, status: safeStatus } : rep
+      );
+      await updateDoc(ref, { replies: updatedReplies });
+    }
+  }
+
+  const current = readBrowserCache(LOCAL_REVIEWS_KEY, []);
+  writeBrowserCache(
+    LOCAL_REVIEWS_KEY,
+    current.map((r) =>
+      r.id === reviewId
+        ? {
+            ...r,
+            replies:
+              updatedReplies ||
+              (r.replies || []).map((rep) =>
+                rep.id === replyId ? { ...rep, status: safeStatus } : rep
+              ),
+          }
+        : r
+    )
+  );
+
+  return updatedReplies;
+}
+
+export async function deleteReviewReply(reviewId, replyId) {
+  let updatedReplies = null;
+
+  if (isFirebaseConfigured && db) {
+    const ref = doc(db, "product_reviews", reviewId);
+    const snap = await getDoc(ref);
+    if (snap.exists()) {
+      const prev = Array.isArray(snap.data().replies) ? snap.data().replies : [];
+      updatedReplies = prev.filter((rep) => rep.id !== replyId);
+      await updateDoc(ref, { replies: updatedReplies });
+    }
+  }
+
+  const current = readBrowserCache(LOCAL_REVIEWS_KEY, []);
+  writeBrowserCache(
+    LOCAL_REVIEWS_KEY,
+    current.map((r) =>
+      r.id === reviewId
+        ? {
+            ...r,
+            replies:
+              updatedReplies ||
+              (r.replies || []).filter((rep) => rep.id !== replyId),
+          }
+        : r
+    )
+  );
+
+  return updatedReplies;
 }

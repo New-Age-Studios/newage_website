@@ -14,10 +14,11 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { FaDiscord } from "react-icons/fa";
+import { trackMsfsDownload } from "@/lib/store";
 
 const DISCORD_INVITE_URL = "https://discord.gg/FbbVp5tcEZ";
 
-export default function MsfsPurchasePanel({ product, lang = "en" }) {
+export default function MsfsPurchasePanel({ product, lang = "en", onDownloaded }) {
   const isPt = lang === "pt-br";
   const [showMarketplaceModal, setShowMarketplaceModal] = useState(false);
   const [showDiscordGateModal, setShowDiscordGateModal] = useState(false);
@@ -34,9 +35,20 @@ export default function MsfsPurchasePanel({ product, lang = "en" }) {
     }
   }, []);
 
+  const triggerTrackedDownload = () => {
+    trackMsfsDownload(product.id)
+      .then((counts) => {
+        if (counts && onDownloaded) onDownloaded(counts);
+      })
+      .catch(() => {});
+    if (product.downloadUrl) {
+      window.open(product.downloadUrl, "_blank", "noopener,noreferrer");
+    }
+  };
+
   const handleFreeDownloadClick = () => {
     if (discordVerified && product.downloadUrl) {
-      window.open(product.downloadUrl, "_blank", "noopener,noreferrer");
+      triggerTrackedDownload();
       return;
     }
     setShowDiscordGateModal(true);
@@ -55,9 +67,7 @@ export default function MsfsPurchasePanel({ product, lang = "en" }) {
       setDiscordVerified(true);
       setVerifying(false);
       setShowDiscordGateModal(false);
-      if (product.downloadUrl) {
-        window.open(product.downloadUrl, "_blank", "noopener,noreferrer");
-      }
+      triggerTrackedDownload();
     }, 800);
   };
 

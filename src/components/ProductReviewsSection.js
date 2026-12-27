@@ -15,9 +15,10 @@ import {
   X,
   Loader2,
   ShieldCheck,
+  Reply,
 } from "lucide-react";
-import { submitProductReview } from "@/lib/store";
-import { uploadImage } from "@/lib/upload";
+import { submitProductReview, addUserReplyToReview } from "@/lib/store";
+import { uploadImage, formatBytes } from "@/lib/upload";
 import ClerkUserWidget, { useResolvedAuth } from "./ClerkUserWidget";
 
 const CATEGORIES = [
@@ -68,6 +69,7 @@ export default function ProductReviewsSection({
   reviews = [],
   loading = false,
   onReviewAdded,
+  onReplyAdded,
   lang = "pt-br",
 }) {
   const isPt = lang === "pt-br";
@@ -79,10 +81,17 @@ export default function ProductReviewsSection({
   const [hoverRating, setHoverRating] = useState(0);
   const [comment, setComment] = useState("");
   const [photoUrl, setPhotoUrl] = useState("");
+  const [photoMeta, setPhotoMeta] = useState(null);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [submittedNotice, setSubmittedNotice] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
   const [lightboxSrc, setLightboxSrc] = useState("");
+
+  // User reply state
+  const [replyingToId, setReplyingToId] = useState("");
+  const [replyDrafts, setReplyDrafts] = useState({});
+  const [replyNoticeId, setReplyNoticeId] = useState("");
+  const [replyError, setReplyError] = useState("");
 
   const [activeFilter, setActiveFilter] = useState("All");
   const [sortOrder, setSortOrder] = useState("newest"); // "newest" | "oldest"
@@ -136,21 +145,58 @@ export default function ProductReviewsSection({
     setUploadingPhoto(true);
     setErrorMsg("");
     try {
-      const res = await uploadImage(file, { folder: "review-photos" });
+      const res = await uploadImage(file, {
+        folder: "review-photos",
+        mode: "comment",
+      });
       if (res?.url) {
         setPhotoUrl(res.url);
+        setPhotoMeta({
+          ext: res.ext || "webp",
+          bytes: res.finalBytes || 0,
+        });
       }
     } catch (err) {
       console.error(err);
       setErrorMsg(
-        isPt
-          ? "Não foi possível processar a imagem. Tente uma foto menor."
-          : "Could not process the image. Try a smaller photo."
+        err?.message ||
+          (isPt
+            ? "Não foi possível processar a imagem. Envie 1 imagem de até 5 MB."
+            : "Could not process the image. Max 1 image up to 5 MB.")
       );
     } finally {
       setUploadingPhoto(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
     }
+  };
+
+  const handleSubmitReply = (e, reviewId) => {
+    e.preventDefault();
+    const clean = (replyDrafts[reviewId] || "").trim();
+    if (!clean || !auth.isSignedIn) return;
+    setReplyError("");
+
+    startTransition(async () => {
+      try {
+        const savedReply = await addUserReplyToReview(reviewId, {
+          authorId: auth.userId || "user",
+          authorName: auth.userName || "Community Member",
+          authorAvatar: auth.userAvatar || "",
+          content: clean,
+        });
+        if (onReplyAdded) onReplyAdded(reviewId, savedReply);
+        setReplyDrafts((prev) => ({ ...prev, [reviewId]: "" }));
+        setReplyingToId("");
+        setReplyNoticeId(reviewId);
+      } catch (err) {
+        console.error(err);
+        setReplyError(
+          isPt
+            ? "Não foi possível enviar sua resposta agora. Tente novamente."
+            : "Could not post your reply right now. Please try again."
+        );
+      }
+    });
   };
 
   const handleSubmit = (e) => {
@@ -177,6 +223,7 @@ export default function ProductReviewsSection({
         setComment("");
         setRating(0);
         setPhotoUrl("");
+        setPhotoMeta(null);
         setSubmittedNotice(true);
       } catch (err) {
         console.error(err);
@@ -314,22 +361,32 @@ export default function ProductReviewsSection({
                 className="w-full px-4 py-3 rounded-xl text-sm text-white bg-[#141414] border border-white/10 outline-none focus:border-[#f97316] resize-y placeholder:text-white/30"
               />
 
-              {/* Attached Photo Preview */}
+              {/* Attached Photo Preview (strictly 1 lightweight WebP per comment) */}
               {photoUrl && (
-                <div className="relative inline-block w-fit">
-                  <img
-                    src={photoUrl}
-                    alt="Attachment preview"
-                    className="h-24 rounded-xl object-cover border border-white/15"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setPhotoUrl("")}
-                    className="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-black/90 text-white border border-white/20 flex items-center justify-center hover:bg-red-500 transition-colors cursor-pointer"
-                    title={isPt ? "Remover foto" : "Remove photo"}
-                  >
-                    <X size={12} />
-                  </button>
+                <div className="flex items-center gap-3">
+                  <div className="relative inline-block w-fit">
+                    <img
+                      src={photoUrl}
+                      alt="Attachment preview"
+                      className="h-24 rounded-xl object-cover border border-white/15"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPhotoUrl("");
+                        setPhotoMeta(null);
+                      }}
+                      className="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-black/90 text-white border border-white/20 flex items-center justify-center hover:bg-red-500 transition-colors cursor-pointer"
+                      title={isPt ? "Remover foto" : "Remove photo"}
+                    >
+                      <X size={12} />
+                    </button>
+                  </div>
+                  {photoMeta && (
+                    <span className="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-white/[0.05] border border-white/10 text-white/60">
+                      1/1 · .{photoMeta.ext} ({formatBytes(photoMeta.bytes)})
+                    </span>
+                  )}
                 </div>
               )}
 
@@ -338,11 +395,11 @@ export default function ProductReviewsSection({
               {/* Bottom Controls Row: Photo + Rating Pill + Post Button */}
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-2.5">
-                  {/* Photo upload button */}
+                  {/* Photo upload button (strictly 1 lightweight image, max 5 MB -> WebP <= 115 KB) */}
                   <input
                     ref={fileInputRef}
                     type="file"
-                    accept="image/*"
+                    accept="image/png,image/jpeg,image/webp"
                     onChange={handlePhotoChange}
                     className="hidden"
                   />
@@ -350,6 +407,11 @@ export default function ProductReviewsSection({
                     type="button"
                     disabled={uploadingPhoto}
                     onClick={() => fileInputRef.current?.click()}
+                    title={
+                      isPt
+                        ? "Máx. 1 imagem por comentário (até 5 MB, convertida para WebP leve)"
+                        : "Max 1 image per comment (up to 5 MB, converted to lightweight WebP)"
+                    }
                     className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold text-white/70 hover:text-white bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 transition-colors disabled:opacity-50 cursor-pointer"
                   >
                     {uploadingPhoto ? (
@@ -357,7 +419,13 @@ export default function ProductReviewsSection({
                     ) : (
                       <ImagePlus size={14} />
                     )}
-                    {isPt ? "Foto" : "Photo"}
+                    {photoUrl
+                      ? isPt
+                        ? "Trocar foto (1/1)"
+                        : "Replace photo (1/1)"
+                      : isPt
+                      ? "Foto (máx. 5 MB)"
+                      : "Photo (max 5 MB)"}
                   </button>
 
                   {/* Rating pill */}
@@ -721,40 +789,210 @@ export default function ProductReviewsSection({
                     </button>
                   )}
 
-                  {/* Official Studio Reply (nested like Flightsim.to) */}
-                  {rev.adminReply?.content && (
-                    <div className="mt-4 pl-4 border-l-2 border-[#f97316]/40 flex items-start gap-2.5">
-                      <div className="w-7 h-7 rounded-full bg-black/60 border border-white/15 flex items-center justify-center overflow-hidden shrink-0 mt-0.5">
-                        <img
-                          src={rev.adminReply.authorAvatar || "/na-studios.svg"}
-                          alt={rev.adminReply.authorName || "New Age Studios"}
-                          className="w-4 h-4 object-contain"
-                          style={
-                            (rev.adminReply.authorAvatar || "/na-studios.svg").includes(
-                              "na-studios.svg"
-                            )
-                              ? { filter: "brightness(0) invert(1)" }
-                              : {}
-                          }
-                        />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap mb-1">
-                          <span className="text-xs font-bold text-white">
-                            {rev.adminReply.authorName || "New Age Studios"}
+                  {/* Reply button under every approved comment */}
+                  <div className="mt-2.5 flex items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setReplyError("");
+                        setReplyingToId(replyingToId === rev.id ? "" : rev.id);
+                      }}
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-white/45 hover:text-[#f97316] transition-colors cursor-pointer"
+                    >
+                      <Reply size={13} />
+                      {isPt ? "Responder" : "Reply"}
+                    </button>
+                  </div>
+
+                  {/* Reply sent confirmation */}
+                  {replyNoticeId === rev.id && (
+                    <div className="mt-2.5 px-3 py-2 rounded-lg bg-green-500/10 border border-green-500/25 text-[11px] text-green-300 flex items-center gap-1.5">
+                      <CheckCircle2 size={13} className="shrink-0" />
+                      <span>
+                        {isPt
+                          ? "Resposta enviada! Ela ficará pública assim que aprovada pela moderação."
+                          : "Reply sent! It will appear publicly once approved by moderation."}
+                      </span>
+                    </div>
+                  )}
+
+                  {/* Inline Reply Composer */}
+                  {replyingToId === rev.id && (
+                    <div className="mt-3 pl-4 border-l-2 border-white/15">
+                      {auth.isSignedIn ? (
+                        <form
+                          onSubmit={(e) => handleSubmitReply(e, rev.id)}
+                          className="flex flex-col gap-2 bg-[#141414] p-3 rounded-xl border border-white/10"
+                        >
+                          <textarea
+                            rows={2}
+                            required
+                            maxLength={1500}
+                            placeholder={
+                              isPt
+                                ? `Respondendo a ${rev.authorName}...`
+                                : `Replying to ${rev.authorName}...`
+                            }
+                            value={replyDrafts[rev.id] || ""}
+                            onChange={(e) =>
+                              setReplyDrafts((prev) => ({
+                                ...prev,
+                                [rev.id]: e.target.value,
+                              }))
+                            }
+                            className="w-full px-3 py-2 rounded-lg text-xs sm:text-sm text-white bg-white/[0.04] border border-white/10 outline-none focus:border-[#f97316] resize-y"
+                          />
+                          {replyError && (
+                            <p className="text-[11px] text-red-400">
+                              {replyError}
+                            </p>
+                          )}
+                          <div className="flex items-center justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setReplyingToId("")}
+                              className="px-3 py-1.5 rounded-lg text-xs font-semibold text-white/50 hover:text-white cursor-pointer"
+                            >
+                              {isPt ? "Cancelar" : "Cancel"}
+                            </button>
+                            <button
+                              type="submit"
+                              disabled={
+                                isPending || !(replyDrafts[rev.id] || "").trim()
+                              }
+                              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold text-white transition-all hover:brightness-110 disabled:opacity-45 cursor-pointer"
+                              style={{ background: "#f97316" }}
+                            >
+                              <Send size={12} />
+                              {isPt ? "Enviar Resposta" : "Post Reply"}
+                            </button>
+                          </div>
+                        </form>
+                      ) : (
+                        <div className="p-3 rounded-xl bg-white/[0.03] border border-dashed border-white/12 flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-xs text-white/55">
+                            {isPt
+                              ? "Entre na sua conta para responder este comentário."
+                              : "Sign in to reply to this comment."}
                           </span>
-                          <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-500/15 text-orange-400 border border-orange-500/30">
-                            <ShieldCheck size={10} />
-                            {isPt ? "Equipe Oficial" : "Official Team"}
-                          </span>
-                          <span className="text-[11px] text-white/35">
-                            · {formatRelativeDate(rev.adminReply.createdAt, isPt)}
-                          </span>
+                          <ClerkUserWidget
+                            lang={lang}
+                            compact={true}
+                            label={isPt ? "Entrar" : "Sign In"}
+                          />
                         </div>
-                        <p className="text-xs sm:text-sm text-white/75 leading-relaxed whitespace-pre-line break-words [overflow-wrap:anywhere]">
-                          {rev.adminReply.content}
-                        </p>
-                      </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Nested Replies Thread (Official Admin Reply + Community User Replies) */}
+                  {(rev.adminReply?.content ||
+                    (Array.isArray(rev.replies) &&
+                      rev.replies.some(
+                        (rep) =>
+                          rep.status === "approved" ||
+                          (rep.status === "pending" &&
+                            auth.isSignedIn &&
+                            auth.userId &&
+                            rep.authorId === auth.userId)
+                      ))) && (
+                    <div className="mt-4 pl-4 border-l-2 border-white/10 flex flex-col gap-3.5">
+                      {rev.adminReply?.content && (
+                        <div className="flex items-start gap-2.5">
+                          <div className="w-7 h-7 rounded-full bg-black/60 border border-[#f97316]/35 flex items-center justify-center overflow-hidden shrink-0 mt-0.5">
+                            <img
+                              src={
+                                rev.adminReply.authorAvatar || "/na-studios.svg"
+                              }
+                              alt={
+                                rev.adminReply.authorName || "New Age Studios"
+                              }
+                              className="w-4 h-4 object-contain"
+                              style={
+                                (
+                                  rev.adminReply.authorAvatar ||
+                                  "/na-studios.svg"
+                                ).includes("na-studios.svg")
+                                  ? { filter: "brightness(0) invert(1)" }
+                                  : {}
+                              }
+                            />
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center gap-2 flex-wrap mb-1">
+                              <span className="text-xs font-bold text-white">
+                                {rev.adminReply.authorName || "New Age Studios"}
+                              </span>
+                              <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-500/15 text-orange-400 border border-orange-500/30">
+                                <ShieldCheck size={10} />
+                                {isPt ? "Equipe Oficial" : "Official Team"}
+                              </span>
+                              <span className="text-[11px] text-white/35">
+                                ·{" "}
+                                {formatRelativeDate(
+                                  rev.adminReply.createdAt,
+                                  isPt
+                                )}
+                              </span>
+                            </div>
+                            <p className="text-xs sm:text-sm text-white/75 leading-relaxed whitespace-pre-line break-words [overflow-wrap:anywhere]">
+                              {rev.adminReply.content}
+                            </p>
+                          </div>
+                        </div>
+                      )}
+
+                      {(rev.replies || [])
+                        .filter(
+                          (rep) =>
+                            rep.status === "approved" ||
+                            (rep.status === "pending" &&
+                              auth.isSignedIn &&
+                              auth.userId &&
+                              rep.authorId === auth.userId)
+                        )
+                        .map((rep) => (
+                          <div key={rep.id} className="flex items-start gap-2.5">
+                            {rep.authorAvatar ? (
+                              <img
+                                src={rep.authorAvatar}
+                                alt={rep.authorName}
+                                className="w-7 h-7 rounded-full object-cover border border-white/15 shrink-0 mt-0.5"
+                              />
+                            ) : (
+                              <div className="w-7 h-7 rounded-full bg-white/10 text-white/80 text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">
+                                {(rep.authorName || "U").charAt(0).toUpperCase()}
+                              </div>
+                            )}
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center gap-2 flex-wrap mb-1">
+                                <span className="text-xs font-bold text-white">
+                                  {rep.authorName}
+                                </span>
+                                {rep.isAdmin && (
+                                  <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-500/15 text-orange-400 border border-orange-500/30">
+                                    <ShieldCheck size={10} />
+                                    {isPt ? "Equipe Oficial" : "Official Team"}
+                                  </span>
+                                )}
+                                {rep.status === "pending" && (
+                                  <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-500/15 text-orange-400 border border-orange-500/30">
+                                    <Clock size={10} />
+                                    {isPt
+                                      ? "Aguardando moderação"
+                                      : "Pending moderation"}
+                                  </span>
+                                )}
+                                <span className="text-[11px] text-white/35">
+                                  · {formatRelativeDate(rep.createdAt, isPt)}
+                                </span>
+                              </div>
+                              <p className="text-xs sm:text-sm text-white/75 leading-relaxed whitespace-pre-line break-words [overflow-wrap:anywhere]">
+                                {rep.content}
+                              </p>
+                            </div>
+                          </div>
+                        ))}
                     </div>
                   )}
                 </div>

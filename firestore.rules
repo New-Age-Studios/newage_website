@@ -23,7 +23,18 @@ rules_version = '2';
 //   - image: string (required; http(s) URL <= 2048 chars, safe relative path <= 300 chars, or raster data:image base64 <= 250000 chars)
 //   - media: list<map> (required, 1..15 items; each item has exact keys ['url', 'type'] with type == 'image' and valid image source)
 //   - description: string (required, 0..30000 chars) - Localized [en]/[pt-br] HTML description
+//   - version: string (optional, 0..40 chars) - Latest release version label (e.g. 'v1.4.2')
+//   - fileSize: string (optional, 0..40 chars) - Human-readable download file size (e.g. '1.45 GB')
+//   - versions: list<map> (optional, 0..30 items; exhaustively validated on create/multi-edit, fast-pathed for unchanged/prepend/single-remove on update)
+//       Each version entry map (exact keys):
+//         - id: string (required, 2..64 chars, matches ^[a-zA-Z0-9_-]+$)
+//         - version: string (required, 1..40 chars)
+//         - date: string (required, 8..40 chars, YYYY-MM-DD or ISO 8601 timestamp)
+//         - changelog: string (required, 1..6000 chars)
+//   - downloads: int (optional, 0..100000000; community download updates increment strictly by +1)
+//   - uniqueDownloads: int (optional, 0..100000000; community download updates stay equal or increment strictly by +1)
 //   - createdAt: string (required, ISO 8601 date string, 20..40 chars)
+//   - updatedAt: string (optional, ISO 8601 date string, 20..40 chars)
 //
 // Collection: forum_posts
 // Document ID: slug string matching ^[a-zA-Z0-9_-]{1,220}$
@@ -59,7 +70,7 @@ rules_version = '2';
 //   - category: string (optional, immutable on update, enum: 'Feedback' | 'Review' | 'Bug' | 'Question' | 'General')
 //   - rating: int (required, immutable on update, 0..5; 0 = comment without star rating, 1..5 = star review)
 //   - comment: string (required, immutable on update, 1..2000 chars)
-//   - photoUrl: string (optional, immutable on update; '' or valid image source <= 250000 chars)
+//   - photoUrl: string (optional, immutable on update; '' or valid comment image source: URL, safe relative path, or webp/jpeg/jpg/png base64 <= 165000 chars)
 //   - authorId: string (required, immutable on update, 1..128 chars, non-whitespace) - Clerk user ID (no PII)
 //   - authorName: string (required, immutable on update, 1..80 chars) - Public display name (no PII)
 //   - authorAvatar: string (required, immutable on update; '' or valid avatar URL / safe relative path)
@@ -70,13 +81,24 @@ rules_version = '2';
 //         - authorAvatar: string (required; '' or valid avatar URL / safe relative path)
 //         - content: string (required, 1..2000 chars)
 //         - createdAt: string (required, ISO 8601 date string, 20..40 chars)
+//   - replies: list<map> (optional, empty/omitted on create, 0..30 items; append-only pending non-admin reply on community update, binary-search single-reply status moderation or single-reply deletion on admin update)
+//       Each reply map (exact keys):
+//         - id: string (required, 5..64 chars, matches ^rep-[a-zA-Z0-9_-]+$)
+//         - authorId: string (required, 1..128 chars, non-whitespace) - Clerk user ID (no PII)
+//         - authorName: string (required, 1..80 chars) - Public display name (no PII)
+//         - authorAvatar: string (required; '' or valid avatar URL / safe relative path)
+//         - isAdmin: bool (required; must be false on community reply append)
+//         - status: string (required; must be 'pending' on community reply append; enum 'pending' | 'approved' | 'rejected')
+//         - content: string (required, 1..1500 chars)
+//         - createdAt: string (required, ISO 8601 date string, 20..40 chars)
 //   - createdAt: string (required, immutable on update, ISO 8601 date string, 20..40 chars)
 //
 // SECURITY ARCHITECTURE NOTE:
 //   Browser clients currently use Clerk (@clerk/react) for display identity only and
 //   do NOT yet exchange Clerk sessions for Firebase Auth tokens (request.auth == null).
 //   These prototype rules enforce the strictest possible schema, type, enum, length,
-//   URL, and structural invariants compatible with src/lib/store.js today.
+//   URL, and structural invariants compatible with src/lib/store.js today while staying
+//   comfortably below Cloud Firestore's 1,000-expression-per-request runtime cap.
 //   Once Clerk-to-Firebase Custom Token auth is implemented, gate admin writes/deletes
 //   and review/comment moderation with isAdmin() and user-authored creates/likes/comments
 //   with isAuthenticated() as marked below.
@@ -118,106 +140,61 @@ service cloud.firestore {
         request.resource.data.uid == resource.data.uid;
     }
 
-    // Validate required fields exist
-    function hasRequiredFields(fields) {
-      return request.resource.data.keys().hasAll(fields);
+    // Validate string value length directly (avoids repeated request.resource.data traversal)
+    function strLen(v, lo, hi) {
+      return v is string && v.size() >= lo && v.size() <= hi;
     }
 
-    // Validate that the document contains only the allowed fields
-    function hasOnlyAllowedFields(fields) {
-      return request.resource.data.keys().hasOnly(fields);
-    }
-
-    // Validate that immutable fields have not changed on update
-    function areImmutableFieldsUnchanged(fields) {
-      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
-    }
-
-    // Validate string length on a top-level field
-    function validStringLength(field, minLen, maxLen) {
-      return request.resource.data[field] is string &&
-        request.resource.data[field].size() >= minLen &&
-        request.resource.data[field].size() <= maxLen;
-    }
-
-    // Validate optional string (if present, must be string and within length)
-    function isValidOptionalString(field, minLen, maxLen) {
-      return !(field in request.resource.data) ||
-        (request.resource.data[field] is string &&
-         request.resource.data[field].size() >= minLen &&
-         request.resource.data[field].size() <= maxLen);
-    }
-
-    // Validate that a list is a list and enforces size limits
-    function isValidList(listVal, maxSize) {
-      return listVal is list && listVal.size() <= maxSize;
-    }
-
-    // Validate that a map contains only allowed keys
-    function isValidMap(mapData, allowedKeys) {
-      return mapData is map && mapData.keys().hasOnly(allowedKeys);
-    }
-
-    // Validate slug / document ID format (accommodates slugified titles up to 200 chars + suffix)
+    // Validate slug / document ID format (1..220 safe slug chars)
     function isValidId(id) {
-      return id is string &&
-        id.size() >= 1 &&
-        id.size() <= 220 &&
-        id.matches("^[a-zA-Z0-9_-]+$");
+      return id is string && id.size() <= 220 && id.matches("^[a-zA-Z0-9_-]+$");
     }
 
-    // Validate product review document ID (standard format: rev-<id>; bounded to 1..120 safe chars)
+    // Validate product review document ID (1..120 safe chars)
     function isValidReviewId(id) {
-      return id is string &&
-        id.size() >= 1 &&
-        id.size() <= 120 &&
-        id.matches("^[a-zA-Z0-9_-]+$");
+      return id is string && id.size() <= 120 && id.matches("^[a-zA-Z0-9_-]+$");
     }
 
-    // Validate HTTP(S) URL format with length bound (blocks javascript:, data:, whitespace)
+    // Validate HTTP(S) URL format with length bound (min 8 chars implied by ^https?://[^\s]+$)
     function isValidUrl(url) {
-      return url is string &&
-        url.size() >= 8 &&
-        url.size() <= 2048 &&
-        (url.matches("^https://[^\\s]+$") || url.matches("^http://[^\\s]+$"));
+      return url is string && url.size() <= 2048 && url.matches("^https?://[^\\s]+$");
     }
 
-    // Validate YouTube URL format (optional video embeds)
+    // Validate YouTube URL format (optional video embeds, <= 500 chars)
     function isValidYoutubeUrl(url) {
-      return url is string &&
-        url.size() >= 15 &&
-        url.size() <= 500 &&
+      return url is string && url.size() <= 500 &&
         url.matches("^https?://(www\\.|m\\.)?(youtube\\.com|youtu\\.be|youtube-nocookie\\.com)/[^\\s]+$");
     }
 
     // Validate safe site-relative asset path (blocks protocol-relative // and .. traversal)
     function isValidRelativePath(path) {
-      return path is string &&
-        path.size() >= 2 &&
-        path.size() <= 300 &&
+      return path is string && path.size() <= 300 &&
         path.matches("^/[a-zA-Z0-9._-][a-zA-Z0-9._/-]*$") &&
         !path.matches(".*\\.\\..*");
     }
 
-    // Helper for base64 raster data URL parts (blocks SVG/HTML XSS data URLs)
-    function isValidBase64ImageParts(parts) {
-      return parts.size() == 2 &&
-        parts[0].matches("^data:image/(png|jpeg|jpg|webp|gif);base64$") &&
-        parts[1].size() >= 4;
+    // Validate image source for admin product/post media:
+    // - HTTP(S) URL <= 2048 chars
+    // - Safe site-relative path <= 300 chars (no // or ..)
+    // - Raster base64 data URL (png/jpeg/jpg/webp/gif only; blocks SVG/HTML) <= 250000 chars
+    // Fast-paths > 2048-char inline base64 images and checks only the 26-byte header to stay fast.
+    function isValidImageSource(s) {
+      let n = s.size();
+      return n > 2048
+        ? (n <= 250000 && s[0:26].matches("^data:image/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]{3,4}$"))
+        : (s.matches("^https?://[^\\s]+$") ||
+           (n >= 26 && s[0:26].matches("^data:image/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]{3,4}$")) ||
+           (n <= 300 && s.matches("^/[a-zA-Z0-9._-][a-zA-Z0-9._/-]*$") && !s.matches(".*\\.\\..*")));
     }
 
-    // Validate compressed inline raster image data URL (fallback from src/lib/upload.js)
-    function isValidDataImageUrl(val) {
-      return val is string &&
-        val.size() >= 26 &&
-        val.size() <= 250000 &&
-        val[0:11] == 'data:image/' &&
-        isValidBase64ImageParts(val.split(','));
-    }
-
-    // Validate image source for product/post media (HTTP(S), safe relative path, or raster data URL)
-    function isValidImageSource(src) {
-      return isValidUrl(src) || isValidRelativePath(src) || isValidDataImageUrl(src);
+    // Validate image source for user comment/review photos (stricter 165k inline base64 cap; webp/jpeg/jpg/png only)
+    function isValidCommentImageSource(s) {
+      let n = s.size();
+      return n > 2048
+        ? (n <= 165000 && s[0:26].matches("^data:image/(webp|jpeg|jpg|png);base64,[A-Za-z0-9+/=]{3,4}$"))
+        : (s.matches("^https?://[^\\s]+$") ||
+           (n >= 26 && s[0:26].matches("^data:image/(webp|jpeg|jpg|png);base64,[A-Za-z0-9+/=]{3,4}$")) ||
+           (n <= 300 && s.matches("^/[a-zA-Z0-9._-][a-zA-Z0-9._/-]*$") && !s.matches(".*\\.\\..*")));
     }
 
     // Validate avatar source (HTTP(S) or safe relative path; no inline base64 needed)
@@ -225,209 +202,19 @@ service cloud.firestore {
       return isValidUrl(src) || isValidRelativePath(src);
     }
 
-    // Validate ISO 8601 date string format (YYYY-MM-DDTHH:MM:SS[.sss](Z|±HH:MM))
+    // Validate ISO 8601 date string format (YYYY-MM-DDTHH:MM:SS[.sss](Z|±HH:MM); 20..32 chars implied)
     // NOTE: Format-only validation; migrate createdAt to Firestore timestamp for logical date checks.
-    function isValidDateString(dateStr) {
-      return dateStr is string &&
-        dateStr.size() >= 20 &&
-        dateStr.size() <= 40 &&
-        dateStr.matches("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?(Z|[+-]\\d{2}:\\d{2})$");
+    function isValidDateString(s) {
+      return s is string &&
+        s.matches("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?(Z|[+-]\\d{2}:\\d{2})$");
     }
 
     // ===============================================================
-    // Domain Validators: msfs_products
+    // Binary-Search List Diff Helpers (O(log N) expression cost)
     // ===============================================================
 
-    function isValidMediaItem(item) {
-      return isValidMap(item, ['url', 'type']) &&
-        item.keys().hasAll(['url', 'type']) &&
-        item.type == 'image' &&
-        isValidImageSource(item.url);
-    }
-
-    function isValidMediaList(media) {
-      return media is list &&
-        media.size() >= 1 &&
-        media.size() <= 15 &&
-        isValidMediaItem(media[0]) &&
-        (media.size() < 2 || isValidMediaItem(media[1])) &&
-        (media.size() < 3 || isValidMediaItem(media[2])) &&
-        (media.size() < 4 || isValidMediaItem(media[3])) &&
-        (media.size() < 5 || isValidMediaItem(media[4])) &&
-        (media.size() < 6 || isValidMediaItem(media[5])) &&
-        (media.size() < 7 || isValidMediaItem(media[6])) &&
-        (media.size() < 8 || isValidMediaItem(media[7])) &&
-        (media.size() < 9 || isValidMediaItem(media[8])) &&
-        (media.size() < 10 || isValidMediaItem(media[9])) &&
-        (media.size() < 11 || isValidMediaItem(media[10])) &&
-        (media.size() < 12 || isValidMediaItem(media[11])) &&
-        (media.size() < 13 || isValidMediaItem(media[12])) &&
-        (media.size() < 14 || isValidMediaItem(media[13])) &&
-        (media.size() < 15 || isValidMediaItem(media[14]));
-    }
-
-    function isValidMsfsProduct(data, productId) {
-      return isValidId(productId) &&
-        hasOnlyAllowedFields([
-          'id',
-          'name',
-          'category',
-          'simulatorVersion',
-          'isFree',
-          'hasMarketplaceTag',
-          'priceUSD',
-          'downloadUrl',
-          'marketplaceSearch',
-          'youtubeUrl',
-          'image',
-          'media',
-          'description',
-          'createdAt'
-        ]) &&
-        hasRequiredFields([
-          'id',
-          'name',
-          'category',
-          'simulatorVersion',
-          'isFree',
-          'hasMarketplaceTag',
-          'priceUSD',
-          'downloadUrl',
-          'marketplaceSearch',
-          'image',
-          'media',
-          'description',
-          'createdAt'
-        ]) &&
-        data.id is string && data.id == productId &&
-        validStringLength('name', 1, 160) &&
-        data.category is string &&
-          data.category in ['Airports', 'Scenery', 'Aircraft', 'Liveries', 'Utilities'] &&
-        validStringLength('simulatorVersion', 1, 60) &&
-        data.isFree is bool &&
-        data.hasMarketplaceTag is bool &&
-        data.priceUSD is number && data.priceUSD >= 0 && data.priceUSD <= 10000 &&
-        (!data.isFree || data.priceUSD == 0) &&
-        data.downloadUrl is string &&
-          (data.downloadUrl == '' || (data.isFree && isValidUrl(data.downloadUrl))) &&
-        validStringLength('marketplaceSearch', 0, 150) &&
-        isValidOptionalString('youtubeUrl', 0, 500) &&
-        (!('youtubeUrl' in data) ||
-          data.youtubeUrl == '' || isValidYoutubeUrl(data.youtubeUrl)) &&
-        isValidImageSource(data.image) &&
-        isValidMediaList(data.media) &&
-        validStringLength('description', 0, 30000) &&
-        isValidDateString(data.createdAt);
-    }
-
-    // ===============================================================
-    // Domain Validators: forum_posts
-    // ===============================================================
-
-    function isValidComment(c) {
-      return isValidMap(c, ['id', 'authorName', 'authorAvatar', 'content', 'createdAt']) &&
-        c.keys().hasAll(['id', 'authorName', 'authorAvatar', 'content', 'createdAt']) &&
-        c.id is string && c.id.size() >= 2 && c.id.size() <= 64 &&
-        c.id.matches("^c-[a-zA-Z0-9_-]+$") &&
-        c.authorName is string && c.authorName.size() >= 1 && c.authorName.size() <= 80 &&
-        c.authorAvatar is string && (c.authorAvatar == '' || isValidAvatarSource(c.authorAvatar)) &&
-        c.content is string && c.content.size() >= 1 && c.content.size() <= 2000 &&
-        isValidDateString(c.createdAt);
-    }
-
-    function isValidBoundedCommentList(comments) {
-      return comments is list &&
-        comments.size() <= 10 &&
-        (comments.size() < 1 || isValidComment(comments[0])) &&
-        (comments.size() < 2 || isValidComment(comments[1])) &&
-        (comments.size() < 3 || isValidComment(comments[2])) &&
-        (comments.size() < 4 || isValidComment(comments[3])) &&
-        (comments.size() < 5 || isValidComment(comments[4])) &&
-        (comments.size() < 6 || isValidComment(comments[5])) &&
-        (comments.size() < 7 || isValidComment(comments[6])) &&
-        (comments.size() < 8 || isValidComment(comments[7])) &&
-        (comments.size() < 9 || isValidComment(comments[8])) &&
-        (comments.size() < 10 || isValidComment(comments[9]));
-    }
-
-    function isValidForumPost(data, postId) {
-      return isValidId(postId) &&
-        hasOnlyAllowedFields([
-          'id',
-          'title',
-          'game',
-          'tag',
-          'pinned',
-          'authorName',
-          'authorAvatar',
-          'authorRole',
-          'coverImage',
-          'youtubeUrl',
-          'content',
-          'likes',
-          'comments',
-          'createdAt'
-        ]) &&
-        hasRequiredFields([
-          'id',
-          'title',
-          'game',
-          'tag',
-          'pinned',
-          'authorName',
-          'authorAvatar',
-          'authorRole',
-          'coverImage',
-          'youtubeUrl',
-          'content',
-          'likes',
-          'comments',
-          'createdAt'
-        ]) &&
-        data.id is string && data.id == postId &&
-        validStringLength('title', 1, 200) &&
-        data.game is string && data.game in ['MSFS', 'FiveM', 'General'] &&
-        data.tag is string &&
-          data.tag in ['Devlog', 'Release', 'Update', 'Showcase', 'Announcement'] &&
-        data.pinned is bool &&
-        validStringLength('authorName', 1, 80) &&
-        data.authorAvatar is string &&
-          (data.authorAvatar == '' || isValidAvatarSource(data.authorAvatar)) &&
-        validStringLength('authorRole', 1, 50) &&
-        data.coverImage is string &&
-          (data.coverImage == '' || isValidImageSource(data.coverImage)) &&
-        data.youtubeUrl is string &&
-          (data.youtubeUrl == '' || isValidYoutubeUrl(data.youtubeUrl)) &&
-        validStringLength('content', 1, 40000) &&
-        data.likes is int && data.likes >= 0 && data.likes <= 1000000 &&
-        isValidList(data.comments, 200) &&
-        isValidDateString(data.createdAt);
-    }
-
-    // Community like update: strictly +1 increment with no other fields modified
-    function isValidLikeIncrement() {
-      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes']) &&
-        resource.data.likes is int &&
-        request.resource.data.likes is int &&
-        request.resource.data.likes == resource.data.likes + 1 &&
-        request.resource.data.likes <= 1000000;
-    }
-
-    // Community comment update: strictly append-only (1 validated comment), prior comments immutable
-    function isValidCommentAppend() {
-      let prev = resource.data.comments;
-      let next = request.resource.data.comments;
-      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['comments']) &&
-        prev is list &&
-        next is list &&
-        next.size() == prev.size() + 1 &&
-        next.size() <= 200 &&
-        (prev.size() == 0 || next[0 : prev.size()] == prev) &&
-        isValidComment(next[next.size() - 1]);
-    }
-
-    // Binary-search step locating the index of a single removed comment within [bounds[0], bounds[1]]
-    function narrowRemovedCommentBounds(prev, next, bounds) {
+    // Narrow [lo, hi] to locate the first index where `prev` and `next` diverge
+    function narrowDiffStep(prev, next, bounds) {
       let lo = bounds[0];
       let hi = bounds[1];
       let mid = int((lo + hi + 1) / 2);
@@ -436,44 +223,276 @@ service cloud.firestore {
         : bounds;
     }
 
-    function narrowRemovedComment4Steps(prev, next, bounds) {
-      let b1 = narrowRemovedCommentBounds(prev, next, bounds);
-      let b2 = narrowRemovedCommentBounds(prev, next, b1);
-      let b3 = narrowRemovedCommentBounds(prev, next, b2);
-      return narrowRemovedCommentBounds(prev, next, b3);
+    function narrowDiff4Steps(prev, next, bounds) {
+      let b1 = narrowDiffStep(prev, next, bounds);
+      let b2 = narrowDiffStep(prev, next, b1);
+      let b3 = narrowDiffStep(prev, next, b2);
+      return narrowDiffStep(prev, next, b3);
     }
 
-    // Verifies `next` equals `prev` with exactly 1 comment removed (covers 1..200 comments in 8 steps)
-    function isSingleCommentRemoved(prev, next) {
-      let b4 = narrowRemovedComment4Steps(prev, next, [0, next.size()]);
-      let b8 = narrowRemovedComment4Steps(prev, next, b4);
+    function narrowDiff5Steps(prev, next, hi) {
+      let b4 = narrowDiff4Steps(prev, next, [0, hi]);
+      return narrowDiffStep(prev, next, b4);
+    }
+
+    // Verifies `next` equals `prev` with strictly 1 item removed (covers lists up to 32 items in 5 steps)
+    function isSingleItemRemoved5(prev, next) {
+      let b5 = narrowDiff5Steps(prev, next, next.size());
+      let k = b5[0];
+      return b5[0] == b5[1] &&
+        (k == 0 || prev[0 : k] == next[0 : k]) &&
+        (k == next.size() || prev[k + 1 : prev.size()] == next[k : next.size()]);
+    }
+
+    // Verifies `next` equals `prev` with strictly 1 item removed (covers lists up to 200 items in 8 steps)
+    function isSingleItemRemoved8(prev, next) {
+      let b4 = narrowDiff4Steps(prev, next, [0, next.size()]);
+      let b8 = narrowDiff4Steps(prev, next, b4);
       let k = b8[0];
       return b8[0] == b8[1] &&
         (k == 0 || prev[0 : k] == next[0 : k]) &&
         (k == next.size() || prev[k + 1 : prev.size()] == next[k : next.size()]);
     }
 
+    // ===============================================================
+    // Domain Validators: msfs_products
+    // ===============================================================
+
+    // Exact 2-key map check: `size() == 2` with both `type` and `url` validated implies exact keys ['url', 'type']
+    function isValidMediaItem(m) {
+      return m.size() == 2 && m.type == 'image' && isValidImageSource(m.url);
+    }
+
+    function isValidMediaFull5(m, a, b, c, d, e) {
+      return isValidMediaItem(m[a]) &&
+        isValidMediaItem(m[b]) &&
+        isValidMediaItem(m[c]) &&
+        isValidMediaItem(m[d]) &&
+        isValidMediaItem(m[e]);
+    }
+
+    function isValidMediaPart5(m, n, a, b, c, d) {
+      return isValidMediaItem(m[a]) &&
+        (n <= b || isValidMediaItem(m[b])) &&
+        (n <= c || isValidMediaItem(m[c])) &&
+        (n <= d || isValidMediaItem(m[d]));
+    }
+
+    // Chunked exhaustive media list validator (1..15 items)
+    function isValidMediaList(m) {
+      let n = m.size();
+      return m is list && n >= 1 && n <= 15 &&
+        (n >= 5 ? isValidMediaFull5(m, 0, 1, 2, 3, 4) : isValidMediaPart5(m, n, 0, 1, 2, 3)) &&
+        (n <= 5 || (n >= 10 ? isValidMediaFull5(m, 5, 6, 7, 8, 9) : isValidMediaPart5(m, n, 5, 6, 7, 8))) &&
+        (n <= 10 || (n == 15 ? isValidMediaFull5(m, 10, 11, 12, 13, 14) : isValidMediaPart5(m, n, 10, 11, 12, 13)));
+    }
+
+    // Exact 4-key map check: `size() == 4` with id, version, date, and changelog validated implies exact keys
+    function isValidVersionItem(v) {
+      let c = v.changelog;
+      return v.size() == 4 &&
+        v.id.matches("^[a-zA-Z0-9_-]{2,64}$") &&
+        v.version.matches("^[\\s\\S]{1,40}$") &&
+        v.date.matches("^\\d{4}-\\d{2}-\\d{2}(T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?(Z|[+-]\\d{2}:\\d{2}))?$") &&
+        c.size() <= 6000 && c[0:1] is string;
+    }
+
+    function isValidVersionFull5(vs, a, b, c, d, e) {
+      return isValidVersionItem(vs[a]) &&
+        isValidVersionItem(vs[b]) &&
+        isValidVersionItem(vs[c]) &&
+        isValidVersionItem(vs[d]) &&
+        isValidVersionItem(vs[e]);
+    }
+
+    function isValidVersionPart5(vs, n, a, b, c, d) {
+      return isValidVersionItem(vs[a]) &&
+        (n <= b || isValidVersionItem(vs[b])) &&
+        (n <= c || isValidVersionItem(vs[c])) &&
+        (n <= d || isValidVersionItem(vs[d]));
+    }
+
+    // Exhaustively validates every version entry (indices 0..29) so zero unvalidated items can enter
+    function isValidVersionList(vs) {
+      let n = vs.size();
+      return vs is list && n <= 30 &&
+        (n == 0 || (n >= 5 ? isValidVersionFull5(vs, 0, 1, 2, 3, 4) : isValidVersionPart5(vs, n, 0, 1, 2, 3))) &&
+        (n <= 5 || (n >= 10 ? isValidVersionFull5(vs, 5, 6, 7, 8, 9) : isValidVersionPart5(vs, n, 5, 6, 7, 8))) &&
+        (n <= 10 || (n >= 15 ? isValidVersionFull5(vs, 10, 11, 12, 13, 14) : isValidVersionPart5(vs, n, 10, 11, 12, 13))) &&
+        (n <= 15 || (n >= 20 ? isValidVersionFull5(vs, 15, 16, 17, 18, 19) : isValidVersionPart5(vs, n, 15, 16, 17, 18))) &&
+        (n <= 20 || (n >= 25 ? isValidVersionFull5(vs, 20, 21, 22, 23, 24) : isValidVersionPart5(vs, n, 20, 21, 22, 23))) &&
+        (n <= 25 || (n == 30 ? isValidVersionFull5(vs, 25, 26, 27, 28, 29) : isValidVersionPart5(vs, n, 25, 26, 27, 28)));
+    }
+
+    // Validates all scalar/top-level fields of msfs_products (all 13 required fields are accessed directly)
+    function isValidMsfsProduct(d, productId) {
+      return productId.matches("^[a-zA-Z0-9_-]{1,220}$") &&
+        d.keys().hasOnly([
+          'id', 'name', 'category', 'simulatorVersion', 'isFree',
+          'hasMarketplaceTag', 'priceUSD', 'downloadUrl', 'marketplaceSearch',
+          'youtubeUrl', 'image', 'media', 'description', 'version', 'fileSize',
+          'versions', 'downloads', 'uniqueDownloads', 'createdAt', 'updatedAt'
+        ]) &&
+        d.id == productId &&
+        d.name.matches("^[\\s\\S]{1,160}$") &&
+        d.category in ['Airports', 'Scenery', 'Aircraft', 'Liveries', 'Utilities'] &&
+        d.simulatorVersion.matches("^[\\s\\S]{1,60}$") &&
+        d.isFree is bool &&
+        d.hasMarketplaceTag is bool &&
+        d.priceUSD is number && d.priceUSD >= 0 && d.priceUSD <= 10000 &&
+        (!d.isFree || d.priceUSD == 0) &&
+        (d.downloadUrl == '' || (d.isFree && isValidUrl(d.downloadUrl))) &&
+        d.marketplaceSearch.matches("^[\\s\\S]{0,150}$") &&
+        (!('youtubeUrl' in d) || d.youtubeUrl == '' || isValidYoutubeUrl(d.youtubeUrl)) &&
+        isValidImageSource(d.image) &&
+        d.description is string && d.description.size() <= 30000 &&
+        (!('version' in d) || d.version.matches("^[\\s\\S]{0,40}$")) &&
+        (!('fileSize' in d) || d.fileSize.matches("^[\\s\\S]{0,40}$")) &&
+        (!('downloads' in d) || (d.downloads is int && d.downloads >= 0 && d.downloads <= 100000000)) &&
+        (!('uniqueDownloads' in d) || (d.uniqueDownloads is int && d.uniqueDownloads >= 0 && d.uniqueDownloads <= 100000000)) &&
+        isValidDateString(d.createdAt) &&
+        (!('updatedAt' in d) || isValidDateString(d.updatedAt));
+    }
+
+    // Fast-paths unchanged, single-prepended (handleAddVersionEntry), and single-removed
+    // (handleRemoveVersionEntry) version updates so 30-version products stay well below 1,000 expressions
+    function isValidVersionsUpdate(d, r) {
+      let hasNext = 'versions' in d;
+      let prev = ('versions' in r && r.versions is list) ? r.versions : [];
+      let next = (hasNext && d.versions is list) ? d.versions : [];
+      let pn = prev.size();
+      let nn = next.size();
+      return !hasNext ||
+        (d.versions is list && nn <= 30 && (
+          ('versions' in r && next == r.versions) ||
+          nn == 0 ||
+          (nn == pn + 1 && (pn == 0 || next[1 : nn] == prev) && isValidVersionItem(next[0])) ||
+          (nn == pn - 1 && pn >= 1 && isSingleItemRemoved5(prev, next)) ||
+          isValidVersionList(next)
+        ));
+    }
+
+    // Community download counter update: strictly modifies only `downloads` (+1) and optionally
+    // `uniqueDownloads` (+0 or +1), bounded to 100,000,000, with all other fields immutable.
+    function isValidMsfsDownloadIncrement() {
+      let d = request.resource.data;
+      let r = resource.data;
+      let prevDl = ('downloads' in r && r.downloads is int) ? r.downloads : 0;
+      let prevUniq = ('uniqueDownloads' in r && r.uniqueDownloads is int) ? r.uniqueDownloads : 0;
+      return d.diff(r).affectedKeys().hasOnly(['downloads', 'uniqueDownloads']) &&
+        'downloads' in d && d.downloads is int &&
+        d.downloads == prevDl + 1 && d.downloads >= 1 && d.downloads <= 100000000 &&
+        (
+          (!('uniqueDownloads' in r) && !('uniqueDownloads' in d)) ||
+          ('uniqueDownloads' in d && d.uniqueDownloads is int &&
+           (d.uniqueDownloads == prevUniq || d.uniqueDownloads == prevUniq + 1) &&
+           d.uniqueDownloads >= 0 && d.uniqueDownloads <= 100000000)
+        );
+    }
+
+    // ===============================================================
+    // Domain Validators: forum_posts
+    // ===============================================================
+
+    function isValidComment(c) {
+      return c is map &&
+        c.size() == 5 &&
+        c.keys().hasOnly(['id', 'authorName', 'authorAvatar', 'content', 'createdAt']) &&
+        c.id is string && c.id.matches("^c-[a-zA-Z0-9_-]{1,62}$") &&
+        strLen(c.authorName, 1, 80) &&
+        (c.authorAvatar == '' || isValidAvatarSource(c.authorAvatar)) &&
+        strLen(c.content, 1, 2000) &&
+        isValidDateString(c.createdAt);
+    }
+
+    function isValidBoundedCommentList(comments) {
+      let n = comments.size();
+      return comments is list && n <= 10 &&
+        (n < 1 || isValidComment(comments[0])) &&
+        (n < 2 || isValidComment(comments[1])) &&
+        (n < 3 || isValidComment(comments[2])) &&
+        (n < 4 || isValidComment(comments[3])) &&
+        (n < 5 || isValidComment(comments[4])) &&
+        (n < 6 || isValidComment(comments[5])) &&
+        (n < 7 || isValidComment(comments[6])) &&
+        (n < 8 || isValidComment(comments[7])) &&
+        (n < 9 || isValidComment(comments[8])) &&
+        (n < 10 || isValidComment(comments[9]));
+    }
+
+    function isValidForumPost(d, postId) {
+      let k = d.keys();
+      return isValidId(postId) &&
+        k.hasOnly([
+          'id', 'title', 'game', 'tag', 'pinned', 'authorName',
+          'authorAvatar', 'authorRole', 'coverImage', 'youtubeUrl',
+          'content', 'likes', 'comments', 'createdAt'
+        ]) &&
+        k.hasAll([
+          'id', 'title', 'game', 'tag', 'pinned', 'authorName',
+          'authorAvatar', 'authorRole', 'coverImage', 'youtubeUrl',
+          'content', 'likes', 'comments', 'createdAt'
+        ]) &&
+        d.id == postId &&
+        strLen(d.title, 1, 200) &&
+        d.game in ['MSFS', 'FiveM', 'General'] &&
+        d.tag in ['Devlog', 'Release', 'Update', 'Showcase', 'Announcement'] &&
+        d.pinned is bool &&
+        strLen(d.authorName, 1, 80) &&
+        (d.authorAvatar == '' || isValidAvatarSource(d.authorAvatar)) &&
+        strLen(d.authorRole, 1, 50) &&
+        (d.coverImage == '' || isValidImageSource(d.coverImage)) &&
+        (d.youtubeUrl == '' || isValidYoutubeUrl(d.youtubeUrl)) &&
+        strLen(d.content, 1, 40000) &&
+        d.likes is int && d.likes >= 0 && d.likes <= 1000000 &&
+        d.comments is list && d.comments.size() <= 200 &&
+        isValidDateString(d.createdAt);
+    }
+
+    // Community like update: strictly +1 increment with no other fields modified
+    function isValidLikeIncrement() {
+      let d = request.resource.data;
+      let r = resource.data;
+      return d.diff(r).affectedKeys().hasOnly(['likes']) &&
+        r.likes is int && 'likes' in d && d.likes is int &&
+        d.likes == r.likes + 1 && d.likes >= 1 && d.likes <= 1000000;
+    }
+
+    // Community comment update: strictly append-only (1 validated comment), prior comments immutable
+    function isValidCommentAppend() {
+      let d = request.resource.data;
+      let r = resource.data;
+      let prev = ('comments' in r && r.comments is list) ? r.comments : [];
+      let next = ('comments' in d && d.comments is list) ? d.comments : [];
+      return d.diff(r).affectedKeys().hasOnly(['comments']) &&
+        'comments' in r && r.comments is list &&
+        'comments' in d && d.comments is list &&
+        next.size() == prev.size() + 1 &&
+        next.size() <= 200 &&
+        (prev.size() == 0 || next[0 : prev.size()] == prev) &&
+        isValidComment(next[next.size() - 1]);
+    }
+
     // Admin comment moderation: removes strictly 1 comment while keeping all remaining comments verbatim
-    // (supports posts with > 10 comments without opening an unvalidated-payload bypass)
     function isValidCommentRemoval() {
-      let prev = resource.data.comments;
-      let next = request.resource.data.comments;
-      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['comments']) &&
-        prev is list &&
-        next is list &&
-        prev.size() >= 1 &&
-        prev.size() <= 200 &&
+      let d = request.resource.data;
+      let r = resource.data;
+      let prev = ('comments' in r && r.comments is list) ? r.comments : [];
+      let next = ('comments' in d && d.comments is list) ? d.comments : [];
+      return d.diff(r).affectedKeys().hasOnly(['comments']) &&
+        'comments' in r && r.comments is list &&
+        'comments' in d && d.comments is list &&
+        prev.size() >= 1 && prev.size() <= 200 &&
         next.size() == prev.size() - 1 &&
-        isSingleCommentRemoved(prev, next);
+        isSingleItemRemoved8(prev, next);
     }
 
     // Admin post edit: preserves immutable ID and ensures comments are either untouched or fully validated
     function isValidForumPostAdminUpdate() {
-      return areImmutableFieldsUnchanged(['id']) &&
-        (
-          request.resource.data.comments == resource.data.comments ||
-          isValidBoundedCommentList(request.resource.data.comments)
-        );
+      let d = request.resource.data;
+      let r = resource.data;
+      return d.id == r.id &&
+        (d.comments == r.comments || isValidBoundedCommentList(d.comments));
     }
 
     // ===============================================================
@@ -481,88 +500,108 @@ service cloud.firestore {
     // ===============================================================
 
     function isValidProductReviewReply(reply) {
-      return isValidMap(reply, ['authorName', 'authorAvatar', 'content', 'createdAt']) &&
-        reply.keys().hasAll(['authorName', 'authorAvatar', 'content', 'createdAt']) &&
-        reply.authorName is string && reply.authorName.size() >= 1 && reply.authorName.size() <= 80 &&
-        reply.authorAvatar is string &&
-          (reply.authorAvatar == '' || isValidAvatarSource(reply.authorAvatar)) &&
-        reply.content is string && reply.content.size() >= 1 && reply.content.size() <= 2000 &&
+      return reply is map &&
+        reply.size() == 4 &&
+        reply.keys().hasOnly(['authorName', 'authorAvatar', 'content', 'createdAt']) &&
+        strLen(reply.authorName, 1, 80) &&
+        (reply.authorAvatar == '' || isValidAvatarSource(reply.authorAvatar)) &&
+        strLen(reply.content, 1, 2000) &&
         isValidDateString(reply.createdAt);
     }
 
-    function isValidProductReview(data, reviewId) {
-      return isValidReviewId(reviewId) &&
-        hasOnlyAllowedFields([
-          'id',
-          'productId',
-          'productType',
-          'productName',
-          'category',
-          'rating',
-          'comment',
-          'photoUrl',
-          'authorId',
-          'authorName',
-          'authorAvatar',
-          'status',
-          'adminReply',
-          'createdAt'
+    function isValidProductReviewReplyItem(r) {
+      return r is map &&
+        r.size() == 8 &&
+        r.keys().hasOnly([
+          'id', 'authorId', 'authorName', 'authorAvatar',
+          'isAdmin', 'status', 'content', 'createdAt'
         ]) &&
-        hasRequiredFields([
-          'id',
-          'productId',
-          'productType',
-          'productName',
-          'rating',
-          'comment',
-          'authorId',
-          'authorName',
-          'authorAvatar',
-          'status',
-          'createdAt'
-        ]) &&
-        data.id is string && data.id == reviewId &&
-        isValidId(data.productId) &&
-        data.productType is string && data.productType in ['msfs', 'fivem'] &&
-        validStringLength('productName', 1, 200) &&
-        (!('category' in data) ||
-          (data.category is string &&
-           data.category in ['Feedback', 'Review', 'Bug', 'Question', 'General'])) &&
-        data.rating is int && data.rating >= 0 && data.rating <= 5 &&
-        validStringLength('comment', 1, 2000) &&
-        (!('photoUrl' in data) ||
-          (data.photoUrl is string &&
-           (data.photoUrl == '' || isValidImageSource(data.photoUrl)))) &&
-        validStringLength('authorId', 1, 128) &&
-        data.authorId.matches("^[^\\s]+$") &&
-        validStringLength('authorName', 1, 80) &&
-        data.authorAvatar is string &&
-          (data.authorAvatar == '' || isValidAvatarSource(data.authorAvatar)) &&
-        data.status is string && data.status in ['pending', 'approved', 'rejected'] &&
-        (!('adminReply' in data) ||
-          data.adminReply == null ||
-          isValidProductReviewReply(data.adminReply)) &&
-        isValidDateString(data.createdAt);
+        r.id is string && r.id.matches("^rep-[a-zA-Z0-9_-]{1,60}$") &&
+        r.authorId is string && r.authorId.size() <= 128 && r.authorId.matches("^[^\\s]+$") &&
+        strLen(r.authorName, 1, 80) &&
+        (r.authorAvatar == '' || isValidAvatarSource(r.authorAvatar)) &&
+        r.isAdmin is bool &&
+        r.status is string && r.status in ['pending', 'approved', 'rejected'] &&
+        strLen(r.content, 1, 1500) &&
+        isValidDateString(r.createdAt);
     }
 
-    // Admin review moderation: strictly permits changing ONLY `status` and/or `adminReply`;
-    // all other fields (including optional `category` and `photoUrl`) remain immutable.
-    function isValidProductReviewModerationUpdate() {
-      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'adminReply']) &&
-        areImmutableFieldsUnchanged([
-          'id',
-          'productId',
-          'productType',
-          'productName',
-          'category',
-          'rating',
-          'comment',
-          'photoUrl',
-          'authorId',
-          'authorName',
-          'authorAvatar',
-          'createdAt'
-        ]);
+    function isValidProductReview(d, reviewId) {
+      let k = d.keys();
+      return isValidReviewId(reviewId) &&
+        k.hasOnly([
+          'id', 'productId', 'productType', 'productName', 'category',
+          'rating', 'comment', 'photoUrl', 'authorId', 'authorName',
+          'authorAvatar', 'status', 'adminReply', 'replies', 'createdAt'
+        ]) &&
+        k.hasAll([
+          'id', 'productId', 'productType', 'productName', 'rating',
+          'comment', 'authorId', 'authorName', 'authorAvatar', 'status', 'createdAt'
+        ]) &&
+        d.id == reviewId &&
+        isValidId(d.productId) &&
+        d.productType in ['msfs', 'fivem'] &&
+        strLen(d.productName, 1, 200) &&
+        (!('category' in d) || d.category in ['Feedback', 'Review', 'Bug', 'Question', 'General']) &&
+        d.rating is int && d.rating >= 0 && d.rating <= 5 &&
+        strLen(d.comment, 1, 2000) &&
+        (!('photoUrl' in d) || d.photoUrl == '' || isValidCommentImageSource(d.photoUrl)) &&
+        d.authorId is string && d.authorId.size() <= 128 && d.authorId.matches("^[^\\s]+$") &&
+        strLen(d.authorName, 1, 80) &&
+        (d.authorAvatar == '' || isValidAvatarSource(d.authorAvatar)) &&
+        d.status in ['pending', 'approved', 'rejected'] &&
+        (!('adminReply' in d) || d.adminReply == null || isValidProductReviewReply(d.adminReply)) &&
+        (!('replies' in d) || (d.replies is list && d.replies.size() <= 30)) &&
+        isValidDateString(d.createdAt);
+    }
+
+    // Admin single-reply status moderation (O(log N) binary search covering up to 32 replies):
+    // Locates the single changed reply index `k`, verifies all other replies are verbatim unchanged,
+    // and verifies ONLY `status` changed on `next[k]` to a valid status enum.
+    function isSingleReplyStatusModerated(prev, next) {
+      let n = prev.size();
+      let b5 = narrowDiff5Steps(prev, next, n - 1);
+      let k = b5[0];
+      return b5[0] == b5[1] &&
+        (k == 0 || prev[0 : k] == next[0 : k]) &&
+        (k == n - 1 || prev[k + 1 : n] == next[k + 1 : n]) &&
+        prev[k] is map && next[k] is map &&
+        next[k].diff(prev[k]).affectedKeys().hasOnly(['status']) &&
+        'status' in next[k] && next[k].status is string &&
+        next[k].status in ['pending', 'approved', 'rejected'];
+    }
+
+    // Validates `replies` list mutations on product_reviews update:
+    // - Community reply append (+1 validated pending non-admin reply; prior replies immutable)
+    // - Admin single-reply status moderation (binary-search verified)
+    // - Admin single-reply deletion (binary-search verified)
+    function isValidReviewRepliesChange(r, next) {
+      let prev = ('replies' in r && r.replies is list) ? r.replies : [];
+      let pn = prev.size();
+      let nn = next.size();
+      return (nn == pn + 1 &&
+          (pn == 0 || next[0 : pn] == prev) &&
+          isValidProductReviewReplyItem(next[nn - 1]) &&
+          next[nn - 1].status == 'pending' &&
+          next[nn - 1].isAdmin == false) ||
+        (nn == pn && pn >= 1 && isSingleReplyStatusModerated(prev, next)) ||
+        (nn == pn - 1 && pn >= 1 && isSingleItemRemoved5(prev, next));
+    }
+
+    // Lean update dispatcher for product_reviews: every untouched field is guaranteed immutable
+    // by affectedKeys().hasOnly(...) without re-evaluating full review schema on moderation/reply writes.
+    function isValidProductReviewUpdate(d, r) {
+      let changed = d.diff(r).affectedKeys();
+      return (changed.hasOnly(['status']) &&
+          'status' in d && d.status is string && d.status in ['pending', 'approved', 'rejected']) ||
+        (changed.hasOnly(['adminReply']) &&
+          (!('adminReply' in d) || d.adminReply == null || isValidProductReviewReply(d.adminReply))) ||
+        (changed.hasOnly(['status', 'adminReply']) &&
+          'status' in d && d.status is string && d.status in ['pending', 'approved', 'rejected'] &&
+          (!('adminReply' in d) || d.adminReply == null || isValidProductReviewReply(d.adminReply))) ||
+        (changed.hasOnly(['replies']) &&
+          'replies' in d && d.replies is list && d.replies.size() <= 30 &&
+          isValidReviewRepliesChange(r, d.replies));
     }
 
     // ===============================================================
@@ -573,11 +612,24 @@ service cloud.firestore {
     match /msfs_products/{productId} {
       allow read: if true;
 
-      // HARDENING: Prefix create, update, and delete with `isAdmin() &&`
-      // once Clerk-to-Firebase Custom Token auth is implemented.
-      allow create: if isValidMsfsProduct(request.resource.data, productId);
-      allow update: if isValidMsfsProduct(request.resource.data, productId) &&
-        areImmutableFieldsUnchanged(['id']);
+      // HARDENING: Once Clerk-to-Firebase Custom Token auth is implemented:
+      // - Prefix `create`, `delete`, and the full-edit branch of `update` with `isAdmin() &&`.
+      // - Keep `isValidMsfsDownloadIncrement()` available for download tracking (optionally
+      //   paired with a per-user download receipt doc + getAfter() for server-side replay protection).
+      allow create: if isValidMsfsProduct(request.resource.data, productId) &&
+        isValidMediaList(request.resource.data.media) &&
+        (!('versions' in request.resource.data) ||
+          isValidVersionList(request.resource.data.versions));
+
+      allow update: if isValidMsfsDownloadIncrement() ||
+        (
+          isValidMsfsProduct(request.resource.data, productId) &&
+          request.resource.data.id == resource.data.id &&
+          (request.resource.data.media == resource.data.media ||
+            isValidMediaList(request.resource.data.media)) &&
+          isValidVersionsUpdate(request.resource.data, resource.data)
+        );
+
       allow delete: if isValidId(productId);
     }
 
@@ -586,19 +638,16 @@ service cloud.firestore {
       allow read: if true;
 
       // HARDENING:
-      // - Prefix create and delete with `isAdmin() &&` once Firebase Auth is wired up.
-      // - Gate isValidCommentRemoval() and isValidForumPostAdminUpdate() with `isAdmin() &&`,
-      //   and gate isValidLikeIncrement() / isValidCommentAppend() with `isAuthenticated() &&`.
+      // - Prefix `create`, `delete`, `isValidCommentRemoval()`, and the full-edit branch of `update`
+      //   with `isAdmin() &&` once Firebase Auth custom tokens are wired up.
+      // - Gate `isValidLikeIncrement()` and `isValidCommentAppend()` with `isAuthenticated() &&`.
       allow create: if isValidForumPost(request.resource.data, postId) &&
         isValidBoundedCommentList(request.resource.data.comments);
 
-      allow update: if isValidForumPost(request.resource.data, postId) &&
-        (
-          isValidLikeIncrement() ||
-          isValidCommentAppend() ||
-          isValidCommentRemoval() ||
-          isValidForumPostAdminUpdate()
-        );
+      allow update: if isValidLikeIncrement() ||
+        isValidCommentAppend() ||
+        isValidCommentRemoval() ||
+        (isValidForumPost(request.resource.data, postId) && isValidForumPostAdminUpdate());
 
       allow delete: if isValidId(postId);
     }
@@ -611,15 +660,18 @@ service cloud.firestore {
       allow read: if true;
 
       // HARDENING:
-      // - Prefix create with `isAuthenticated() && request.resource.data.authorId == request.auth.uid &&`
+      // - Prefix `create` with `isAuthenticated() && request.resource.data.authorId == request.auth.uid &&`
       //   once Clerk-to-Firebase Custom Token auth is implemented.
-      // - Prefix update and delete with `isAdmin() &&` once Clerk-to-Firebase Custom Token auth is added.
+      // - Inside `isValidProductReviewUpdate` / `isValidReviewRepliesChange`, gate the community
+      //   reply append branch with `isAuthenticated() && next[nn - 1].authorId == request.auth.uid &&`,
+      //   and gate `status`, `adminReply`, reply status moderation, reply deletion, and `delete`
+      //   with `isAdmin() &&`.
       allow create: if isValidProductReview(request.resource.data, reviewId) &&
         request.resource.data.status == 'pending' &&
-        !('adminReply' in request.resource.data);
+        !('adminReply' in request.resource.data) &&
+        (!('replies' in request.resource.data) || request.resource.data.replies.size() == 0);
 
-      allow update: if isValidProductReview(request.resource.data, reviewId) &&
-        isValidProductReviewModerationUpdate();
+      allow update: if isValidProductReviewUpdate(request.resource.data, resource.data);
 
       allow delete: if isValidReviewId(reviewId);
     }

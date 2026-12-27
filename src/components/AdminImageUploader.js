@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { Upload, X, Image as ImageIcon, Loader2, Cloud } from "lucide-react";
-import { uploadImage } from "@/lib/upload";
+import { uploadImage, formatBytes } from "@/lib/upload";
 
 export default function AdminImageUploader({
   label,
@@ -45,10 +45,12 @@ export default function AdminImageUploader({
       const targetFiles = multiple ? files : [files[0]];
       const uploadedUrls = [];
       let usedProvider = "local";
+      let lastStats = null;
 
       for (let i = 0; i < targetFiles.length; i++) {
         const res = await uploadImage(targetFiles[i], {
           folder,
+          mode: "admin",
           onProgress: (pct) => {
             const overall = Math.round(
               ((i + pct / 100) / targetFiles.length) * 100
@@ -58,6 +60,7 @@ export default function AdminImageUploader({
         });
         uploadedUrls.push(res.url);
         usedProvider = res.provider;
+        lastStats = res;
       }
 
       if (multiple) {
@@ -68,23 +71,27 @@ export default function AdminImageUploader({
       }
 
       if (onNotify) {
+        const statsSuffix =
+          uploadedUrls.length === 1 && lastStats?.finalBytes
+            ? ` (.${lastStats.ext || "webp"} · ${formatBytes(lastStats.finalBytes)})`
+            : " (.webp)";
         if (usedProvider === "firebase-storage") {
           onNotify(
             isPt
-              ? `${uploadedUrls.length} imagem(ns) enviada(s) para o Firebase Storage!`
-              : `${uploadedUrls.length} image(s) uploaded to Firebase Storage!`
+              ? `${uploadedUrls.length} imagem(ns) convertida(s) e enviada(s) ao Firebase Storage${statsSuffix}!`
+              : `${uploadedUrls.length} image(s) converted and uploaded to Firebase Storage${statsSuffix}!`
           );
         } else if (usedProvider === "fallback") {
           onNotify(
             isPt
-              ? "Firebase Storage indisponível — imagem otimizada salva diretamente no cadastro."
-              : "Firebase Storage unavailable — optimized image saved inline."
+              ? `Imagem convertida para WebP otimizado${statsSuffix} e salva no cadastro.`
+              : `Image converted to optimized WebP${statsSuffix} and saved inline.`
           );
         } else {
           onNotify(
             isPt
-              ? `${uploadedUrls.length} imagem(ns) otimizada(s) e anexada(s) (modo local)!`
-              : `${uploadedUrls.length} image(s) optimized and attached (local mode)!`
+              ? `${uploadedUrls.length} imagem(ns) convertida(s) para WebP${statsSuffix}!`
+              : `${uploadedUrls.length} image(s) converted to WebP${statsSuffix}!`
           );
         }
       }

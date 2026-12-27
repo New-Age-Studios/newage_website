@@ -24,6 +24,7 @@ import {
   Gamepad2,
   Send,
   Reply,
+  History,
 } from "lucide-react";
 import { assetPath } from "@/lib/base-path";
 import {
@@ -37,6 +38,8 @@ import {
   getAllProductReviews,
   moderateProductReview,
   replyToProductReview,
+  moderateReviewReply,
+  deleteReviewReply,
   deleteProductReview,
 } from "@/lib/store";
 import { parseLocalizedDescription } from "@/lib/tebex";
@@ -53,12 +56,21 @@ const EMPTY_PRODUCT = {
   hasMarketplaceTag: true,
   priceUSD: "19.99",
   downloadUrl: "",
+  fileSize: "",
+  version: "1.0.0",
+  versions: [],
   marketplaceSearch: "New Age Studios",
   image: "",
   galleryUrls: "",
   youtubeUrl: "",
   descriptionPt: "",
   descriptionEn: "",
+};
+
+const EMPTY_VERSION_DRAFT = {
+  version: "",
+  date: new Date().toISOString().slice(0, 10),
+  changelog: "",
 };
 
 const EMPTY_POST = {
@@ -101,6 +113,7 @@ function AdminDashboard({
   const [replyDrafts, setReplyDrafts] = useState({});
   const [openReplyId, setOpenReplyId] = useState("");
   const [productForm, setProductForm] = useState(EMPTY_PRODUCT);
+  const [versionDraft, setVersionDraft] = useState(EMPTY_VERSION_DRAFT);
   const [postForm, setPostForm] = useState(EMPTY_POST);
   const [feedback, setFeedback] = useState("");
   const [isPending, startTransition] = useTransition();
@@ -153,6 +166,12 @@ function AdminDashboard({
           : !prod.isFree,
       priceUSD: prod.priceUSD !== undefined ? String(prod.priceUSD) : "0",
       downloadUrl: prod.downloadUrl || "",
+      fileSize: prod.fileSize || "",
+      version:
+        prod.version ||
+        (Array.isArray(prod.versions) && prod.versions[0]?.version) ||
+        "",
+      versions: Array.isArray(prod.versions) ? prod.versions : [],
       marketplaceSearch: prod.marketplaceSearch || "New Age Studios",
       image: prod.image || "",
       galleryUrls: extraMedia,
@@ -160,7 +179,48 @@ function AdminDashboard({
       descriptionPt: ptDesc,
       descriptionEn: enDesc,
     });
+    setVersionDraft({
+      version: "",
+      date: new Date().toISOString().slice(0, 10),
+      changelog: "",
+    });
     window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const handleAddVersionEntry = () => {
+    const ver = versionDraft.version.trim();
+    const log = versionDraft.changelog.trim();
+    if (!ver || !log) return;
+
+    const newEntry = {
+      id: `ver-${Date.now()}`,
+      version: ver,
+      date: versionDraft.date || new Date().toISOString().slice(0, 10),
+      changelog: log,
+    };
+
+    setProductForm((prev) => ({
+      ...prev,
+      version: ver,
+      versions: [newEntry, ...(prev.versions || [])],
+    }));
+
+    setVersionDraft({
+      version: "",
+      date: new Date().toISOString().slice(0, 10),
+      changelog: "",
+    });
+  };
+
+  const handleRemoveVersionEntry = (versionId) => {
+    setProductForm((prev) => {
+      const next = (prev.versions || []).filter((v) => v.id !== versionId);
+      return {
+        ...prev,
+        versions: next,
+        version: next[0]?.version || prev.version,
+      };
+    });
   };
 
   const handleSaveProduct = (e) => {
@@ -340,14 +400,76 @@ function AdminDashboard({
     });
   };
 
-  const pendingReviewsCount = reviews.filter((r) => r.status === "pending").length;
+  const handleModerateUserReply = (reviewId, replyId, nextStatus) => {
+    startTransition(async () => {
+      const updatedReplies = await moderateReviewReply(
+        reviewId,
+        replyId,
+        nextStatus
+      );
+      if (updatedReplies) {
+        setReviews((prev) =>
+          prev.map((r) =>
+            r.id === reviewId ? { ...r, replies: updatedReplies } : r
+          )
+        );
+      }
+      notify(
+        nextStatus === "approved"
+          ? isPt
+            ? "Resposta aprovada e publicada!"
+            : "Reply approved and published!"
+          : isPt
+          ? "Resposta ocultada."
+          : "Reply hidden."
+      );
+    });
+  };
+
+  const handleDeleteUserReply = (reviewId, replyId) => {
+    if (
+      !confirm(
+        isPt
+          ? "Excluir permanentemente esta resposta?"
+          : "Permanently delete this reply?"
+      )
+    )
+      return;
+
+    startTransition(async () => {
+      const updatedReplies = await deleteReviewReply(reviewId, replyId);
+      if (updatedReplies) {
+        setReviews((prev) =>
+          prev.map((r) =>
+            r.id === reviewId ? { ...r, replies: updatedReplies } : r
+          )
+        );
+      }
+      notify(isPt ? "Resposta excluída." : "Reply deleted.");
+    });
+  };
+
+  const pendingUserRepliesCount = reviews.reduce(
+    (acc, r) =>
+      acc + (r.replies || []).filter((rep) => rep.status === "pending").length,
+    0
+  );
+  const pendingReviewsCount =
+    reviews.filter((r) => r.status === "pending").length +
+    pendingUserRepliesCount;
   const totalForumComments = posts.reduce(
     (acc, p) => acc + (p.comments?.length || 0),
     0
   );
   const filteredReviews = reviews.filter((r) => {
+    const hasPendingReply = (r.replies || []).some(
+      (rep) => rep.status === "pending"
+    );
     const statusOk =
-      reviewStatusFilter === "all" || r.status === reviewStatusFilter;
+      reviewStatusFilter === "all" ||
+      (reviewStatusFilter === "pending"
+        ? r.status === "pending" || hasPendingReply
+        : r.status === reviewStatusFilter);
     const typeOk =
       reviewTypeFilter === "all" || r.productType === reviewTypeFilter;
     return statusOk && typeOk;
@@ -733,25 +855,46 @@ function AdminDashboard({
                   />
                 </div>
               ) : (
-                <div>
-                  <label className="block text-xs font-bold text-green-400 mb-1.5">
-                    {isPt
-                      ? "Link de Download (Liberado após Discord) *"
-                      : "Download URL (Unlocked after Discord) *"}
-                  </label>
-                  <input
-                    type="url"
-                    required
-                    placeholder="https://..."
-                    value={productForm.downloadUrl}
-                    onChange={(e) =>
-                      setProductForm({
-                        ...productForm,
-                        downloadUrl: e.target.value,
-                      })
-                    }
-                    className="w-full px-3.5 py-2.5 rounded-xl text-sm text-white bg-white/5 border border-green-500/30 outline-none focus:border-green-400"
-                  />
+                <div className="grid sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold text-green-400 mb-1.5">
+                      {isPt
+                        ? "Link de Download *"
+                        : "Download URL *"}
+                    </label>
+                    <input
+                      type="url"
+                      required
+                      placeholder="https://..."
+                      value={productForm.downloadUrl}
+                      onChange={(e) =>
+                        setProductForm({
+                          ...productForm,
+                          downloadUrl: e.target.value,
+                        })
+                      }
+                      className="w-full px-3.5 py-2.5 rounded-xl text-sm text-white bg-white/5 border border-green-500/30 outline-none focus:border-green-400"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-white/70 mb-1.5">
+                      {isPt
+                        ? "Tamanho do Arquivo (ex: 1.45 GB)"
+                        : "File Size (e.g. 1.45 GB)"}
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="Ex: 320 MB ou 1.45 GB"
+                      value={productForm.fileSize}
+                      onChange={(e) =>
+                        setProductForm({
+                          ...productForm,
+                          fileSize: e.target.value,
+                        })
+                      }
+                      className="w-full px-3.5 py-2.5 rounded-xl text-sm text-white bg-white/5 border border-white/10 outline-none focus:border-[#f97316]"
+                    />
+                  </div>
                 </div>
               )}
             </div>
@@ -893,6 +1036,152 @@ function AdminDashboard({
                 }
                 className="w-full px-3.5 py-2.5 rounded-xl text-sm text-white bg-white/5 border border-white/10 outline-none focus:border-[#f97316]"
               />
+            </div>
+
+            {/* Version History / Release Notes Editor */}
+            <div className="rounded-xl p-4 sm:p-5 bg-black/30 border border-white/10 flex flex-col gap-4">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div className="flex items-center gap-2">
+                  <History size={15} className="text-[#f97316]" />
+                  <h3 className="text-sm font-extrabold text-white">
+                    {isPt
+                      ? "Notas de Atualização / Nova Versão"
+                      : "Release Notes / Version History"}
+                  </h3>
+                </div>
+                <div className="flex items-center gap-2">
+                  <label className="text-[11px] font-bold text-white/55">
+                    {isPt ? "Versão atual:" : "Current:"}
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="v1.0.0"
+                    value={productForm.version}
+                    onChange={(e) =>
+                      setProductForm({
+                        ...productForm,
+                        version: e.target.value,
+                      })
+                    }
+                    className="w-24 px-2.5 py-1 rounded-lg text-xs font-mono text-white bg-white/5 border border-white/10 outline-none focus:border-[#f97316]"
+                  />
+                </div>
+              </div>
+
+              <div className="grid sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-bold text-white/60 mb-1">
+                    {isPt ? "Nova versão (ex: v1.1.0)" : "New version (e.g. v1.1.0)"}
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="v1.0.0"
+                    value={versionDraft.version}
+                    onChange={(e) =>
+                      setVersionDraft((prev) => ({
+                        ...prev,
+                        version: e.target.value,
+                      }))
+                    }
+                    className="w-full px-3 py-2 rounded-lg text-xs font-mono text-white bg-white/5 border border-white/10 outline-none focus:border-[#f97316]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-white/60 mb-1">
+                    {isPt ? "Data da versão" : "Release date"}
+                  </label>
+                  <input
+                    type="date"
+                    value={versionDraft.date}
+                    onChange={(e) =>
+                      setVersionDraft((prev) => ({
+                        ...prev,
+                        date: e.target.value,
+                      }))
+                    }
+                    className="w-full px-3 py-2 rounded-lg text-xs text-white bg-white/5 border border-white/10 outline-none focus:border-[#f97316]"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-white/60 mb-1">
+                  {isPt
+                    ? "Changelog / Notas desta atualização"
+                    : "Changelog / Release notes"}
+                </label>
+                <textarea
+                  rows={3}
+                  placeholder={
+                    isPt
+                      ? "Ex:\nMelhorias Gerais\n- Texturas PBR atualizadas para MSFS 2024\n- Correção de iluminação noturna na pista"
+                      : "E.g.:\nGeneral Improvements\n- Updated PBR textures for MSFS 2024\n- Fixed runway night lighting"
+                  }
+                  value={versionDraft.changelog}
+                  onChange={(e) =>
+                    setVersionDraft((prev) => ({
+                      ...prev,
+                      changelog: e.target.value,
+                    }))
+                  }
+                  className="w-full px-3 py-2 rounded-lg text-xs text-white bg-white/5 border border-white/10 outline-none focus:border-[#f97316]"
+                />
+              </div>
+
+              <button
+                type="button"
+                onClick={handleAddVersionEntry}
+                disabled={
+                  !versionDraft.version.trim() || !versionDraft.changelog.trim()
+                }
+                className="self-start inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-white bg-white/10 hover:bg-[#f97316] transition-colors disabled:opacity-35 cursor-pointer"
+              >
+                <Plus size={14} />
+                {isPt ? "Adicionar Nova Versão" : "Add New Version"}
+              </button>
+
+              {(productForm.versions || []).length > 0 && (
+                <div className="flex flex-col gap-2 pt-2 border-t border-white/10">
+                  <p className="text-[11px] font-bold text-white/50">
+                    {isPt
+                      ? `Versões registradas (${productForm.versions.length})`
+                      : `Recorded versions (${productForm.versions.length})`}
+                  </p>
+                  {productForm.versions.map((v, idx) => (
+                    <div
+                      key={v.id}
+                      className="p-3 rounded-xl bg-white/[0.03] border border-white/10 flex items-start justify-between gap-3"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2 flex-wrap mb-1">
+                          <span className="font-mono text-xs font-bold text-white px-2 py-0.5 rounded bg-black/50 border border-white/10">
+                            {v.version}
+                          </span>
+                          {idx === 0 && (
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-500/20 text-orange-400">
+                              {isPt ? "Atual" : "Current"}
+                            </span>
+                          )}
+                          <span className="text-[11px] text-white/40">
+                            {v.date}
+                          </span>
+                        </div>
+                        <p className="text-xs text-white/65 whitespace-pre-line line-clamp-3 break-words [overflow-wrap:anywhere]">
+                          {v.changelog}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveVersionEntry(v.id)}
+                        className="p-1.5 rounded-lg text-white/40 hover:text-red-400 hover:bg-white/5 cursor-pointer shrink-0"
+                        title={isPt ? "Remover versão" : "Remove version"}
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
 
             <button
@@ -1169,6 +1458,152 @@ function AdminDashboard({
                 }
                 className="w-full px-3.5 py-2.5 rounded-xl text-sm text-white bg-white/5 border border-white/10 outline-none focus:border-[#f97316]"
               />
+            </div>
+
+            {/* Version History / Release Notes Editor */}
+            <div className="rounded-xl p-4 sm:p-5 bg-black/30 border border-white/10 flex flex-col gap-4">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div className="flex items-center gap-2">
+                  <History size={15} className="text-[#f97316]" />
+                  <h3 className="text-sm font-extrabold text-white">
+                    {isPt
+                      ? "Notas de Atualização / Nova Versão"
+                      : "Release Notes / Version History"}
+                  </h3>
+                </div>
+                <div className="flex items-center gap-2">
+                  <label className="text-[11px] font-bold text-white/55">
+                    {isPt ? "Versão atual:" : "Current:"}
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="v1.0.0"
+                    value={productForm.version}
+                    onChange={(e) =>
+                      setProductForm({
+                        ...productForm,
+                        version: e.target.value,
+                      })
+                    }
+                    className="w-24 px-2.5 py-1 rounded-lg text-xs font-mono text-white bg-white/5 border border-white/10 outline-none focus:border-[#f97316]"
+                  />
+                </div>
+              </div>
+
+              <div className="grid sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-bold text-white/60 mb-1">
+                    {isPt ? "Nova versão (ex: v1.1.0)" : "New version (e.g. v1.1.0)"}
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="v1.0.0"
+                    value={versionDraft.version}
+                    onChange={(e) =>
+                      setVersionDraft((prev) => ({
+                        ...prev,
+                        version: e.target.value,
+                      }))
+                    }
+                    className="w-full px-3 py-2 rounded-lg text-xs font-mono text-white bg-white/5 border border-white/10 outline-none focus:border-[#f97316]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-white/60 mb-1">
+                    {isPt ? "Data da versão" : "Release date"}
+                  </label>
+                  <input
+                    type="date"
+                    value={versionDraft.date}
+                    onChange={(e) =>
+                      setVersionDraft((prev) => ({
+                        ...prev,
+                        date: e.target.value,
+                      }))
+                    }
+                    className="w-full px-3 py-2 rounded-lg text-xs text-white bg-white/5 border border-white/10 outline-none focus:border-[#f97316]"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-white/60 mb-1">
+                  {isPt
+                    ? "Changelog / Notas desta atualização"
+                    : "Changelog / Release notes"}
+                </label>
+                <textarea
+                  rows={3}
+                  placeholder={
+                    isPt
+                      ? "Ex:\nMelhorias Gerais\n- Texturas PBR atualizadas para MSFS 2024\n- Correção de iluminação noturna na pista"
+                      : "E.g.:\nGeneral Improvements\n- Updated PBR textures for MSFS 2024\n- Fixed runway night lighting"
+                  }
+                  value={versionDraft.changelog}
+                  onChange={(e) =>
+                    setVersionDraft((prev) => ({
+                      ...prev,
+                      changelog: e.target.value,
+                    }))
+                  }
+                  className="w-full px-3 py-2 rounded-lg text-xs text-white bg-white/5 border border-white/10 outline-none focus:border-[#f97316]"
+                />
+              </div>
+
+              <button
+                type="button"
+                onClick={handleAddVersionEntry}
+                disabled={
+                  !versionDraft.version.trim() || !versionDraft.changelog.trim()
+                }
+                className="self-start inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-white bg-white/10 hover:bg-[#f97316] transition-colors disabled:opacity-35 cursor-pointer"
+              >
+                <Plus size={14} />
+                {isPt ? "Adicionar Nova Versão" : "Add New Version"}
+              </button>
+
+              {(productForm.versions || []).length > 0 && (
+                <div className="flex flex-col gap-2 pt-2 border-t border-white/10">
+                  <p className="text-[11px] font-bold text-white/50">
+                    {isPt
+                      ? `Versões registradas (${productForm.versions.length})`
+                      : `Recorded versions (${productForm.versions.length})`}
+                  </p>
+                  {productForm.versions.map((v, idx) => (
+                    <div
+                      key={v.id}
+                      className="p-3 rounded-xl bg-white/[0.03] border border-white/10 flex items-start justify-between gap-3"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2 flex-wrap mb-1">
+                          <span className="font-mono text-xs font-bold text-white px-2 py-0.5 rounded bg-black/50 border border-white/10">
+                            {v.version}
+                          </span>
+                          {idx === 0 && (
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-500/20 text-orange-400">
+                              {isPt ? "Atual" : "Current"}
+                            </span>
+                          )}
+                          <span className="text-[11px] text-white/40">
+                            {v.date}
+                          </span>
+                        </div>
+                        <p className="text-xs text-white/65 whitespace-pre-line line-clamp-3 break-words [overflow-wrap:anywhere]">
+                          {v.changelog}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveVersionEntry(v.id)}
+                        className="p-1.5 rounded-lg text-white/40 hover:text-red-400 hover:bg-white/5 cursor-pointer shrink-0"
+                        title={isPt ? "Remover versão" : "Remove version"}
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
 
             <button
@@ -1543,6 +1978,116 @@ function AdminDashboard({
                           <span className="break-words [overflow-wrap:anywhere]">
                             {rev.adminReply.content}
                           </span>
+                        </div>
+                      )}
+
+                      {/* User Replies Moderation List */}
+                      {Array.isArray(rev.replies) && rev.replies.length > 0 && (
+                        <div className="pl-4 border-l-2 border-white/15 flex flex-col gap-2.5">
+                          <p className="text-[11px] font-bold uppercase tracking-wider text-white/45">
+                            {isPt
+                              ? `Respostas de usuários (${rev.replies.length})`
+                              : `User replies (${rev.replies.length})`}
+                          </p>
+                          {rev.replies.map((rep) => (
+                            <div
+                              key={rep.id}
+                              className="p-3 rounded-xl bg-black/30 border flex flex-col gap-2"
+                              style={{
+                                borderColor:
+                                  rep.status === "pending"
+                                    ? "rgba(249,115,22,0.35)"
+                                    : "rgba(255,255,255,0.07)",
+                              }}
+                            >
+                              <div className="flex items-center justify-between gap-2 flex-wrap">
+                                <div className="flex items-center gap-2">
+                                  <span className="text-xs font-bold text-white">
+                                    {rep.authorName}
+                                  </span>
+                                  <span
+                                    className="text-[10px] font-bold px-2 py-0.5 rounded-full"
+                                    style={
+                                      rep.status === "approved"
+                                        ? {
+                                            background: "rgba(34,197,94,0.14)",
+                                            color: "#4ade80",
+                                          }
+                                        : rep.status === "rejected"
+                                        ? {
+                                            background: "rgba(239,68,68,0.14)",
+                                            color: "#f87171",
+                                          }
+                                        : {
+                                            background: "rgba(249,115,22,0.16)",
+                                            color: "#fb923c",
+                                          }
+                                    }
+                                  >
+                                    {rep.status === "approved"
+                                      ? isPt
+                                        ? "Aprovada"
+                                        : "Approved"
+                                      : rep.status === "rejected"
+                                      ? isPt
+                                        ? "Ocultada"
+                                        : "Hidden"
+                                      : isPt
+                                      ? "Pendente"
+                                      : "Pending"}
+                                  </span>
+                                </div>
+
+                                <div className="flex items-center gap-1.5">
+                                  {rep.status !== "approved" && (
+                                    <button
+                                      type="button"
+                                      disabled={isPending}
+                                      onClick={() =>
+                                        handleModerateUserReply(
+                                          rev.id,
+                                          rep.id,
+                                          "approved"
+                                        )
+                                      }
+                                      className="px-2.5 py-1 rounded-lg text-[11px] font-bold text-green-300 bg-green-500/15 hover:bg-green-500/25 cursor-pointer"
+                                    >
+                                      {isPt ? "Aprovar" : "Approve"}
+                                    </button>
+                                  )}
+                                  {rep.status !== "rejected" && (
+                                    <button
+                                      type="button"
+                                      disabled={isPending}
+                                      onClick={() =>
+                                        handleModerateUserReply(
+                                          rev.id,
+                                          rep.id,
+                                          "rejected"
+                                        )
+                                      }
+                                      className="px-2.5 py-1 rounded-lg text-[11px] font-bold text-orange-300 bg-orange-500/15 hover:bg-orange-500/25 cursor-pointer"
+                                    >
+                                      {isPt ? "Ocultar" : "Hide"}
+                                    </button>
+                                  )}
+                                  <button
+                                    type="button"
+                                    disabled={isPending}
+                                    onClick={() =>
+                                      handleDeleteUserReply(rev.id, rep.id)
+                                    }
+                                    className="px-2 py-1 rounded-lg text-[11px] font-bold text-red-400 bg-red-500/10 hover:bg-red-500/20 cursor-pointer"
+                                  >
+                                    {isPt ? "Excluir" : "Delete"}
+                                  </button>
+                                </div>
+                              </div>
+                              <p className="text-xs text-white/75 whitespace-pre-line break-words [overflow-wrap:anywhere]">
+                                {rep.content}
+                              </p>
+                            </div>
+                          ))}
                         </div>
                       )}
 

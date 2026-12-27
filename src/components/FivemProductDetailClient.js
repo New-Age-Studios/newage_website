@@ -405,6 +405,15 @@ export default function FivemProductDetailClient({
               reviews={reviews}
               loading={reviewsLoading}
               onReviewAdded={(saved) => setReviews((prev) => [saved, ...prev])}
+              onReplyAdded={(reviewId, reply) =>
+                setReviews((prev) =>
+                  prev.map((r) =>
+                    r.id === reviewId
+                      ? { ...r, replies: [...(r.replies || []), reply] }
+                      : r
+                  )
+                )
+              }
               lang={lang}
             />
           </div>

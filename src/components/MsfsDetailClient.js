@@ -10,6 +10,8 @@ import MsfsPurchasePanel from "@/components/MsfsPurchasePanel";
 import KofiDonateButton from "@/components/KofiDonateButton";
 import ProductReviewsSection from "@/components/ProductReviewsSection";
 import UserReviewsCard from "@/components/UserReviewsCard";
+import VersionHistoryCard from "@/components/VersionHistoryCard";
+import MsfsDownloadStatsCard from "@/components/MsfsDownloadStatsCard";
 import { useCurrency } from "@/components/CurrencyProvider";
 
 export default function MsfsDetailClient({
@@ -244,11 +246,29 @@ export default function MsfsDetailClient({
               </p>
 
               {/* Action Button */}
-              <MsfsPurchasePanel product={product} lang={lang} />
+              <MsfsPurchasePanel
+                product={product}
+                lang={lang}
+                onDownloaded={(counts) =>
+                  setProduct((prev) =>
+                    prev
+                      ? {
+                          ...prev,
+                          downloads: counts.downloads ?? prev.downloads,
+                          uniqueDownloads:
+                            counts.uniqueDownloads ?? prev.uniqueDownloads,
+                        }
+                      : prev
+                  )
+                }
+              />
 
               {product.isFree && (
                 <KofiDonateButton dict={dict.product} lang={lang} />
               )}
+
+              {/* Downloadable Stats (Downloads, Unique Downloads, Version, File Size, Published, Updated) */}
+              <MsfsDownloadStatsCard product={product} lang={lang} />
 
               <div
                 className="mt-6 pt-5"
@@ -313,6 +333,9 @@ export default function MsfsDetailClient({
 
             {/* User Reviews Breakdown Card (Right Sidebar) */}
             <UserReviewsCard reviews={reviews} lang={lang} />
+
+            {/* Version History Card (Below User Reviews) */}
+            <VersionHistoryCard product={product} lang={lang} />
 
             {/* Related MSFS Addons */}
             <div
@@ -403,6 +426,15 @@ export default function MsfsDetailClient({
               reviews={reviews}
               loading={reviewsLoading}
               onReviewAdded={(saved) => setReviews((prev) => [saved, ...prev])}
+              onReplyAdded={(reviewId, reply) =>
+                setReviews((prev) =>
+                  prev.map((r) =>
+                    r.id === reviewId
+                      ? { ...r, replies: [...(r.replies || []), reply] }
+                      : r
+                  )
+                )
+              }
               lang={lang}
             />
           </div>
