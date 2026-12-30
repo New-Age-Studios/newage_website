@@ -40,6 +40,36 @@ export function Cover({ src, alt = "Cover image" }) {
   );
 }
 
+function extractYouTubeId(input = "") {
+  if (!input) return "";
+  const trimmed = String(input).trim();
+  if (/^[a-zA-Z0-9_-]{11}$/.test(trimmed)) return trimmed;
+  const match = trimmed.match(
+    /(?:youtube\.com\/(?:watch\?.*v=|embed\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/
+  );
+  return match ? match[1] : "";
+}
+
+export function YouTubeEmbed({ url, videoId, title = "New Age Studios Video" }) {
+  const id = extractYouTubeId(videoId || url);
+  if (!id) return null;
+
+  return (
+    <div className="relative w-full aspect-video rounded-xl overflow-hidden mb-8 border border-[#3c3127] bg-[#0a0a0a] shadow-lg">
+      <iframe
+        className="absolute inset-0 w-full h-full"
+        src={`https://www.youtube.com/embed/${id}?rel=0`}
+        title={title}
+        frameBorder="0"
+        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+        referrerPolicy="strict-origin-when-cross-origin"
+        allowFullScreen
+        loading="lazy"
+      />
+    </div>
+  );
+}
+
 import { useParams } from 'next/navigation';
 
 export function Support() {
@@ -108,5 +138,6 @@ export const docsMdxComponents = {
   pre: Pre,
   Cover,
   VideoPlaceholder,
+  YouTubeEmbed,
   Support,
 };
