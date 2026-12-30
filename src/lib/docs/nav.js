@@ -9,6 +9,12 @@ export const docsNav = [
   },
   //https://lucide.dev/icons/
   {
+    title: "FLIGHT SIMULATOR",
+    items: [
+      { title: "Fenix Cockpit Printer", slug: "flight-simulator/fenix-cockpit-printer", icon: "Printer" },
+    ],
+  },
+  {
     title: "FIVEM MAPS",
     items: [
       { title: "Los Santos River", slug: "maps/los-santos-river", icon: "Sailboat" },

@@ -1,0 +1,33 @@
+# Fenix A32X Cockpit Printer
+
+This add-on brings a working 3D thermal printer to the Fenix A319, A320, and A321 in Microsoft Flight Simulator 2024. Any message the aircraft sends through the Fenix EFB ACARS Printer (MCDU AOC, METAR, ATIS, Loadsheet, PDC/DCL, TELEX, Auto-Print, or DCDU CPDLC) prints onto animated thermal paper inside the cockpit. The slip feeds out upside down from the pedestal slot like the real Airbus printer, with motor and paper-tear sounds.
+
+<VideoPlaceholder imageSrc="/pipinhod.png" />
+
+<Callout type="info" title="Installation">
+See the [Installation guide](./installation/) to extract the package, set up the virtual Windows printer, configure the Fenix EFB, and add `FenixPrinterBridge.exe` to MSFS 2024's `exe.xml`.
+</Callout>
+
+### What it includes
+
+* Thermal paper feeds line by line from the pedestal printer slot, rotated 180 degrees, using a matte PBR material that reacts to cockpit lighting.
+* Torn-off printouts can be placed in three spots inside the cockpit: the left-aft pedestal bay, the blanking plate below ECAM `STS`/`RCL`, and the open Captain tray table.
+* Printing and paper-tear audio play through the companion bridge, with volume presets (`Mute`, `25%`, `50%`, `75%`, `100%`) in the system tray menu.
+* `FenixPrinterBridge.exe` is a single native Rust/Win32 executable that uses under 1 MB of RAM and does not require .NET, Python, or Visual C++.
+* Double-clicking the tray icon opens a local web console at `http://localhost:19101` with cockpit connection status, print history, copy and reprint buttons, and a manual test print tool.
+
+### Requirements
+
+* Microsoft Flight Simulator 2024 (Steam or Microsoft Store / Xbox App)
+* Fenix A319, A320, or A321 installed for MSFS 2024
+* Windows 10 or 11 (64-bit) with the built-in Microsoft Print To PDF feature enabled
+
+### Cockpit controls
+
+* Click the finished paper at the printer slot to tear it off onto the pedestal.
+* On a torn-off stack (`PRINT X/Y` at the bottom): left-click once to show the next print, double-click to discard the current print, right-click to cycle placement spots, or scroll the mouse wheel to browse the stack.
+* To move a torn-off stack, click one of the three spots shown below: the left-aft pedestal below `COCKPIT DOOR`, the blanking plate directly below ECAM `STS` and `RCL`, or the tabletop of the open Captain sliding tray table. Closing the tray table returns the paper to the pedestal.
+
+<img src="/images/docs/fenix_local.png" alt="Clickable cockpit spots for placing printed paper" />
+
+<Support />

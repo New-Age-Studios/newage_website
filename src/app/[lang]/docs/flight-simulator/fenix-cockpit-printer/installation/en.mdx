@@ -1,0 +1,119 @@
+{/* icon: Wrench */}
+## Installation
+
+This add-on installs into the MSFS 2024 `Community` folder and runs alongside a small local bridge (`FenixPrinterBridge.exe`). You only need to set up the virtual printer and `exe.xml` once.
+
+<Callout type="info" title="Requirements">
+* Microsoft Flight Simulator 2024 (Steam or Microsoft Store / Xbox App)
+* Fenix A319, A320, or A321 for MSFS 2024
+* Windows 10 or 11 (64-bit) with the built-in Microsoft Print To PDF feature enabled
+* No extra runtimes needed: `FenixPrinterBridge.exe` is a standalone Rust/Win32 binary using under 1 MB of RAM (no .NET, Python, or Visual C++ required)
+</Callout>
+
+### 1. Download the latest release
+
+Download the latest `New-Age-fenix-printer-vX.Y.Z.zip` file from GitHub Releases:
+
+* [github.com/New-Age-Studios/New-Age-fenix-printer/releases](https://github.com/New-Age-Studios/New-Age-fenix-printer/releases)
+
+### 2. Extract to your MSFS 2024 `Community` folder
+
+Extract the `New-Age-fenix-printer` folder from the ZIP straight into your MSFS 2024 `Community` folder.
+
+<Tabs items={["Steam (Default)", "Microsoft Store / Xbox (Default)"]}>
+<Tab>
+
+```text
+%APPDATA%\Microsoft Flight Simulator 2024\Packages\Community
+```
+
+</Tab>
+<Tab>
+
+```text
+%LOCALAPPDATA%\Packages\Microsoft.Limitless_8wekyb3d8bbwe\LocalCache\Packages\Community
+```
+
+</Tab>
+</Tabs>
+
+> Using a custom `Community` folder? Open Marketplace, then My Library, and click the Settings gear icon in MSFS 2024 to see your active folder path. You can also check `InstalledPackagesPath` inside `UserCfg.opt`.
+
+<Callout type="error" title="Check the folder structure">
+Keep the folder named `New-Age-fenix-printer` and avoid creating a nested copy (`New-Age-fenix-printer\New-Age-fenix-printer`).
+
+Inside `Community\New-Age-fenix-printer\`, you should immediately see:
+* `manifest.json`
+* `layout.json`
+* `FenixPrinterBridge.exe`
+* `html_ui\` and `SimObjects\`
+</Callout>
+
+### 3. Run the bridge once and install the virtual printer
+
+Before opening MSFS 2024, run the bridge once so Windows creates the virtual printer:
+
+* Open `Community\New-Age-fenix-printer\` and double-click `FenixPrinterBridge.exe`.
+* It starts quietly in the Windows system tray near the clock.
+* On the first launch, it sees that `Fenix Cockpit Printer` is not installed yet and asks if you want to install it automatically. Click **Yes** and approve the Windows Administrator (UAC) prompt.
+* Wait a few seconds for the confirmation message. The installer binds Windows' built-in Microsoft Print To PDF driver to local port `127.0.0.1:19100`, so you do not need third-party printer drivers and Windows will not ask where to save a PDF file.
+
+<Callout type="info" title="System tray and local web console">
+Double-click the tray icon (or open `http://localhost:19101`) to open the New Age Studios print console, check the cockpit connection, view past prints, or send a custom slip. Right-click the tray icon to send a test print (`Send Test Print to Cockpit`), change sound volume (`Mute`, `25%`, `50%`, `75%`, `100%`), or install and remove the virtual Windows printer later.
+</Callout>
+
+### 4. Configure the Fenix EFB
+
+* Start Microsoft Flight Simulator 2024 and load into a Fenix A319, A320, or A321.
+* Open the Fenix EFB, go to **Settings**, then **ACARS Printer**.
+* Enable printing and select `Fenix Cockpit Printer`.
+* Recommended EFB settings: Columns `38` to `40`, Font `Consolas`, Font Size `10`.
+* To test right away, right-click the bridge icon in the system tray and choose `Send Test Print to Cockpit` (or print a METAR from the MCDU). The paper should print line by line with motor audio and feed upside down out of the pedestal slot.
+
+### 5. Auto-start with MSFS 2024 (`exe.xml`)
+
+To have `FenixPrinterBridge.exe` start automatically with the simulator, add it to MSFS 2024's `exe.xml`.
+
+Press `Win + R`, paste the folder path for your simulator edition below, and press Enter to find `exe.xml`:
+
+<Tabs items={["Steam", "Microsoft Store / Xbox"]}>
+<Tab>
+
+```text
+%APPDATA%\Microsoft Flight Simulator 2024
+```
+
+</Tab>
+<Tab>
+
+```text
+%LOCALAPPDATA%\Packages\Microsoft.Limitless_8wekyb3d8bbwe\LocalCache
+```
+
+</Tab>
+</Tabs>
+
+Open `exe.xml` in Notepad and paste the block below right before the closing `</SimBase.Document>` tag, replacing `<Path>` with the full path to your `FenixPrinterBridge.exe` (no `%APPDATA%` and no quotation marks `"`):
+
+```xml
+    <Launch.Addon>
+        <Name>New Age Fenix Printer Bridge</Name>
+        <Disabled>False</Disabled>
+        <ManualLoad>False</ManualLoad>
+        <Path>C:\Users\YOUR_USERNAME\AppData\Roaming\Microsoft Flight Simulator 2024\Packages\Community\New-Age-fenix-printer\FenixPrinterBridge.exe</Path>
+        <NewConsole>False</NewConsole>
+    </Launch.Addon>
+```
+
+> Tip: right-click `FenixPrinterBridge.exe` inside your `Community` folder, choose **Copy as path**, paste it between `<Path>` and `</Path>`, and delete the `"` at both ends.
+
+Save the file and launch MSFS 2024. The bridge will now open automatically in the Windows system tray whenever the simulator starts.
+
+### Troubleshooting
+
+* If `FenixPrinterBridge.exe` does not start with MSFS 2024, check that `<Path>` uses an exact drive path (no `%APPDATA%` or `%LOCALAPPDATA%`) with no quotation marks (`"`), that `<Disabled>False</Disabled>` is set, and that the `<Launch.Addon>` block sits before `</SimBase.Document>`.
+* If `Fenix Cockpit Printer` is missing in the Fenix EFB, right-click the tray icon, click `Install Windows Virtual Printer...`, accept the Administrator prompt, and restart the Fenix app. Also make sure Microsoft Print to PDF is enabled in Windows Features.
+* If a print shows up at `http://localhost:19101` but nothing appears in the cockpit, check that the tray menu or web console shows `Cockpit: CONNECTED`, confirm `Community\New-Age-fenix-printer\` is not nested inside an extra folder, and restart MSFS 2024.
+* To uninstall, right-click the tray icon and choose `Remove Windows Virtual Printer...`, click **Exit**, delete the `New Age Fenix Printer Bridge` block from `exe.xml` if you added it, and remove the `New-Age-fenix-printer` folder from `Community`.
+
+<Support />

@@ -21,7 +21,7 @@ export function Tabs({ items = [], children }) {
           </button>
         ))}
       </div>
-      <div className="docs-tabpane">{panes[active]}</div>
+      <div className="docs-tabpane" key={active}>{panes[active]}</div>
     </div>
   );
 }

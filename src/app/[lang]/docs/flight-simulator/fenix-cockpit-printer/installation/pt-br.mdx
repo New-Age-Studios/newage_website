@@ -1,0 +1,119 @@
+{/* icon: Wrench */}
+## Instalação
+
+O pacote vai na pasta `Community` do MSFS 2024 e trabalha junto com um bridge leve (`FenixPrinterBridge.exe`). A instalação da impressora virtual e o cadastro no `exe.xml` são feitos uma única vez.
+
+<Callout type="info" title="Requisitos">
+* Microsoft Flight Simulator 2024 (Steam ou Microsoft Store / Xbox App)
+* Fenix A319, A320 ou A321 para MSFS 2024
+* Windows 10 ou 11 (64 bits) com o recurso nativo Microsoft Print To PDF habilitado
+* Nenhuma dependência extra: o `FenixPrinterBridge.exe` é um executável nativo em Rust/Win32 que usa menos de 1 MB de RAM (não precisa de .NET, Python ou Visual C++)
+</Callout>
+
+### 1. Baixe a versão mais recente
+
+Baixe o arquivo `New-Age-fenix-printer-vX.Y.Z.zip` mais recente na página de Releases do GitHub:
+
+* [github.com/New-Age-Studios/New-Age-fenix-printer/releases](https://github.com/New-Age-Studios/New-Age-fenix-printer/releases)
+
+### 2. Extraia para a pasta `Community` do MSFS 2024
+
+Extraia a pasta `New-Age-fenix-printer` de dentro do `.zip` direto para a sua pasta `Community` do MSFS 2024.
+
+<Tabs items={["Steam (Padrão)", "Microsoft Store / Xbox (Padrão)"]}>
+<Tab>
+
+```text
+%APPDATA%\Microsoft Flight Simulator 2024\Packages\Community
+```
+
+</Tab>
+<Tab>
+
+```text
+%LOCALAPPDATA%\Packages\Microsoft.Limitless_8wekyb3d8bbwe\LocalCache\Packages\Community
+```
+
+</Tab>
+</Tabs>
+
+> Usa uma pasta `Community` personalizada? Dentro do MSFS 2024, abra Marketplace, depois My Library e clique no ícone de engrenagem (Configurações) para conferir o caminho ativo. Você também pode olhar a linha `InstalledPackagesPath` no arquivo `UserCfg.opt`.
+
+<Callout type="error" title="Verifique a estrutura da pasta">
+Mantenha o nome da pasta como `New-Age-fenix-printer` e evite criar uma pasta duplicada (`New-Age-fenix-printer\New-Age-fenix-printer`).
+
+Dentro de `Community\New-Age-fenix-printer\`, você deve ver diretamente:
+* `manifest.json`
+* `layout.json`
+* `FenixPrinterBridge.exe`
+* `html_ui\` e `SimObjects\`
+</Callout>
+
+### 3. Primeira execução e impressora virtual
+
+Antes de abrir o MSFS 2024, rode o bridge uma vez para registrar a impressora virtual no Windows:
+
+* Abra a pasta `Community\New-Age-fenix-printer\` e dê dois cliques em `FenixPrinterBridge.exe`.
+* Ele abre na bandeja do sistema do Windows, perto do relógio.
+* Na primeira vez, o programa percebe que a impressora `Fenix Cockpit Printer` ainda não existe e pergunta se você quer instalá-la automaticamente. Clique em **Sim (Yes)** e confirme a janela de Administrador (UAC).
+* Aguarde alguns segundos pela confirmação. O instalador usa o driver Microsoft Print To PDF do próprio Windows na porta local `127.0.0.1:19100`, sem instalar drivers de terceiros e sem abrir janela de "Salvar como".
+
+<Callout type="info" title="Bandeja do Windows e painel web local">
+Dê dois cliques no ícone da bandeja (ou acesse `http://localhost:19101`) para abrir o painel da New Age Studios, ver o status da conexão com o cockpit, consultar impressões anteriores ou enviar um teste. Com o botão direito no ícone, você pode enviar uma folha de teste (`Send Test Print to Cockpit`), ajustar o volume dos sons (`Mute`, `25%`, `50%`, `75%`, `100%`) ou instalar e remover a impressora virtual quando quiser.
+</Callout>
+
+### 4. Configure o EFB do Fenix
+
+* Abra o Microsoft Flight Simulator 2024 e carregue um Fenix A319, A320 ou A321.
+* No EFB do Fenix, abra **Settings** e depois **ACARS Printer**.
+* Ative a impressão e selecione `Fenix Cockpit Printer`.
+* Configuração recomendada no EFB: Columns `38` a `40`, Font `Consolas` e Font Size `10`.
+* Para testar na hora, clique com o botão direito no ícone do bridge na bandeja e selecione `Send Test Print to Cockpit` (ou imprima um METAR pelo MCDU). O papel deve sair linha por linha, de cabeça para baixo pela fenda do pedestal, com o som do motor.
+
+### 5. Iniciar automaticamente com o MSFS 2024 (`exe.xml`)
+
+Para o `FenixPrinterBridge.exe` abrir sozinho junto com o simulador, adicione ele no arquivo `exe.xml` do MSFS 2024.
+
+Pressione `Win + R`, cole o caminho da sua versão abaixo e aperte Enter para abrir a pasta onde fica o `exe.xml`:
+
+<Tabs items={["Steam", "Microsoft Store / Xbox"]}>
+<Tab>
+
+```text
+%APPDATA%\Microsoft Flight Simulator 2024
+```
+
+</Tab>
+<Tab>
+
+```text
+%LOCALAPPDATA%\Packages\Microsoft.Limitless_8wekyb3d8bbwe\LocalCache
+```
+
+</Tab>
+</Tabs>
+
+Abra o `exe.xml` no Bloco de Notas e cole o bloco abaixo logo antes da tag final `</SimBase.Document>`, trocando o texto dentro de `<Path>` pelo caminho completo do seu `FenixPrinterBridge.exe` (sem `%APPDATA%` e sem aspas `"`):
+
+```xml
+    <Launch.Addon>
+        <Name>New Age Fenix Printer Bridge</Name>
+        <Disabled>False</Disabled>
+        <ManualLoad>False</ManualLoad>
+        <Path>C:\Users\SEU_USUARIO\AppData\Roaming\Microsoft Flight Simulator 2024\Packages\Community\New-Age-fenix-printer\FenixPrinterBridge.exe</Path>
+        <NewConsole>False</NewConsole>
+    </Launch.Addon>
+```
+
+> Dica: clique com o botão direito em `FenixPrinterBridge.exe` dentro da sua pasta `Community`, escolha **Copiar como caminho**, cole entre `<Path>` e `</Path>` e apague as aspas `"` do começo e do fim.
+
+Salve o arquivo e abra o MSFS 2024. O bridge passa a abrir automaticamente na bandeja do Windows sempre que o simulador iniciar.
+
+### Solução de problemas
+
+* Se o `FenixPrinterBridge.exe` não abriu com o MSFS 2024, confira se `<Path>` tem o caminho completo a partir da letra do disco (sem `%APPDATA%` ou `%LOCALAPPDATA%`) e sem aspas (`"`), se `<Disabled>False</Disabled>` está preenchido e se o bloco `<Launch.Addon>` ficou antes de `</SimBase.Document>`.
+* Se `Fenix Cockpit Printer` não aparecer no EFB do Fenix, clique com o botão direito no ícone da bandeja, escolha `Install Windows Virtual Printer...`, aceite o aviso de Administrador e reinicie o aplicativo do Fenix. Confirme também se o recurso Microsoft Print to PDF está ativo nos Recursos do Windows.
+* Se a impressão chegar em `http://localhost:19101`, mas nada sair no cockpit, veja se o menu da bandeja ou o painel web mostram `Cockpit: CONNECTED`, confira se `Community\New-Age-fenix-printer\` não ficou dentro de uma subpasta extra e reinicie o MSFS 2024.
+* Para desinstalar, clique com o botão direito no ícone da bandeja, selecione `Remove Windows Virtual Printer...`, clique em **Exit**, apague o bloco `New Age Fenix Printer Bridge` do `exe.xml` (se você o adicionou) e exclua a pasta `New-Age-fenix-printer` da pasta `Community`.
+
+<Support />

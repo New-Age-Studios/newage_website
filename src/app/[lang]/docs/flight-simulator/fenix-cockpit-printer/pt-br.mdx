@@ -1,0 +1,33 @@
+# Fenix A32X Cockpit Printer
+
+Este mod adiciona uma impressora térmica 3D funcional ao Fenix A319, A320 e A321 no Microsoft Flight Simulator 2024. Tudo o que a aeronave envia pela impressora ACARS do EFB da Fenix (MCDU AOC, METAR, ATIS, Loadsheet, PDC/DCL, TELEX, Auto-Print e DCDU CPDLC) é impresso em papel térmico 3D animado dentro da cabine. A folha sai de cabeça para baixo pela fenda do pedestal, igual ao Airbus real, com som de motor e de papel rasgando.
+
+<VideoPlaceholder imageSrc="/pipinhod.png" />
+
+<Callout type="info" title="Instalação">
+Siga o [guia de instalação](./installation/) para extrair o pacote na pasta `Community`, criar a impressora virtual no Windows, configurar o EFB do Fenix e registrar o `FenixPrinterBridge.exe` no `exe.xml` do MSFS 2024.
+</Callout>
+
+### O que está incluído
+
+* O papel térmico sai linha por linha pela fenda do pedestal em 180 graus, com material PBR fosco que acompanha a iluminação da cabine.
+* Depois de destacar a folha, você pode deixar a pilha em três pontos clicáveis no cockpit: no pedestal esquerdo traseiro, na placa lisa abaixo do ECAM `STS`/`RCL` ou na mesinha retrátil aberta do Comandante.
+* Os sons de impressão e de rasgo do papel tocam pelo bridge na bandeja do Windows, com ajuste rápido de volume (`Mute`, `25%`, `50%`, `75%`, `100%`).
+* O `FenixPrinterBridge.exe` é um executável único feito em Rust e Win32 que consome menos de 1 MB de RAM e não precisa de .NET, Python ou Visual C++.
+* Dando dois cliques no ícone da bandeja, você abre o painel local em `http://localhost:19101` para ver o status da conexão com o cockpit, consultar o histórico, copiar ou reimprimir folhas e enviar um teste manual.
+
+### Requisitos
+
+* Microsoft Flight Simulator 2024 (Steam ou Microsoft Store / Xbox App)
+* Fenix A319, A320 ou A321 instalado para MSFS 2024
+* Windows 10 ou 11 (64 bits) com o recurso nativo Microsoft Print To PDF habilitado
+
+### Controles no cockpit
+
+* Clique na folha depois que a impressão terminar na fenda para destacá-la para o pedestal.
+* Na pilha de folhas (`PRINT X/Y` no rodapé): um clique esquerdo passa para a próxima impressão, dois cliques descartam a folha atual, o clique direito alterna o local e a roda do mouse navega pelo histórico.
+* Para mudar a pilha de lugar, clique em um dos três pontos mostrados abaixo: pedestal esquerdo traseiro (abaixo do `COCKPIT DOOR`), placa lisa logo abaixo dos botões `STS` e `RCL` do ECAM ou sobre o tampo da mesinha retrátil aberta do Comandante. Quando você fecha a mesinha, o papel volta sozinho para o pedestal.
+
+<img src="/images/docs/fenix_local.png" alt="Pontos clicáveis no cockpit para mover o papel impresso" />
+
+<Support />
