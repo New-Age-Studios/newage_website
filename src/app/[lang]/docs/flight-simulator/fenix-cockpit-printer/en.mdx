@@ -11,7 +11,7 @@ See the [Installation guide](./installation/) to extract the package, set up the
 ### What it includes
 
 * Thermal paper feeds line by line from the pedestal printer slot, rotated 180 degrees, using a matte PBR material that reacts to cockpit lighting.
-* Torn-off printouts can be placed in three spots inside the cockpit: the left-aft pedestal bay, the blanking plate below ECAM `STS`/`RCL`, and the open Captain tray table.
+* Torn-off printouts can be placed in eight spots inside the cockpit: the left-aft pedestal bay, the blanking plate below ECAM `STS`/`RCL`, both open sliding tray tables (Captain and First Officer), both side consoles forward of the sidesticks, and both sliding window chart clips next to the EFBs.
 * Printing and paper-tear audio play through the companion bridge, with volume presets (`Mute`, `25%`, `50%`, `75%`, `100%`) in the system tray menu.
 * `FenixPrinterBridge.exe` is a single native Rust/Win32 executable that uses under 1 MB of RAM and does not require .NET, Python, or Visual C++.
 * Double-clicking the tray icon opens a local web console at `http://localhost:19101` with cockpit connection status, print history, copy and reprint buttons, and a manual test print tool.
@@ -26,7 +26,7 @@ See the [Installation guide](./installation/) to extract the package, set up the
 
 * Click the finished paper at the printer slot to tear it off onto the pedestal.
 * On a torn-off stack (`PRINT X/Y` at the bottom): left-click once to show the next print, double-click to discard the current print, right-click to cycle placement spots, or scroll the mouse wheel to browse the stack.
-* To move a torn-off stack, click one of the three spots shown below: the left-aft pedestal below `COCKPIT DOOR`, the blanking plate directly below ECAM `STS` and `RCL`, or the tabletop of the open Captain sliding tray table. Closing the tray table returns the paper to the pedestal.
+* To move a torn-off stack, click any of the eight spots shown below: the left-aft pedestal below `COCKPIT DOOR`, the blanking plate directly below ECAM `STS` and `RCL`, either open sliding tray table (Captain or First Officer), the side console in front of either sidestick, or the metal chart clip on either sliding window next to the EFB. Closing a tray table returns its paper to the pedestal, and paper clipped to a side window slides with the window when you open or close it.
 
 <img src="/images/docs/fenix_local.png" alt="Clickable cockpit spots for placing printed paper" />
 
